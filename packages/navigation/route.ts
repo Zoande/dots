@@ -1,5 +1,5 @@
 import {Atlas} from '../world/atlas';
-import {distance,mix,type Point} from '../world/types';
+import {DIRECTIONS,distance,mix,type Point} from '../world/types';
 export const SPEED=0.049; // Map units per simulated second.
 export function travelCost(atlas:Atlas,a:Point,b:Point){
   const length=distance(a,b),steps=Math.max(1,Math.ceil(length/12));
@@ -28,7 +28,6 @@ class Frontier {
     }return root.node;
   }
 }
-const offsets=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]];
 export class Navigator {
   constructor(readonly atlas:Atlas){}
   route(start:Point,end:Point,blocked:ReadonlySet<number>):Point[]{
@@ -57,11 +56,13 @@ export class Navigator {
         for(let i=1;i<path.length-1;i++)if(!a.clear(smooth[smooth.length-1],path[i+1],blocked))smooth.push(path[i]);
         smooth.push(end);return smooth;
       }
-      for(const [dx,dy] of offsets){
+      for(let dir=0;dir<8;dir++){
+        if(!(a.links[n] & (1<<dir)) || w.via[n*8+dir]?.some(id=>blocked.has(id)))continue;
+        const [dx,dy]=DIRECTIONS[dir];
         const j=n+dy*w.cols+dx;
         if(j<0||j>=a.grid.length||a.grid[j]===-1||blocked.has(a.grid[j])||done.has(j))continue;
         const q=a.point(j),next=costs.get(n)!+travelCost(a,p,q);
-        if(next>=(costs.get(j)??Infinity)||!a.clear(p,q,blocked))continue;
+        if(next>=(costs.get(j)??Infinity))continue;
         parents.set(j,n);costs.set(j,next);front.push(j,next+distance(q,end));
       }
     }throw Error('No land route to this destination');

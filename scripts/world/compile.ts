@@ -1,7 +1,7 @@
 import { readFileSync,writeFileSync,mkdirSync } from 'node:fs';
 import {createHash} from 'node:crypto';
 import {Geography,inside} from '../../packages/world/geometry';
-import {distance,playable,type Point,type Province,type World,type Crossing} from '../../packages/world/types';
+import {DIRECTIONS,distance,playable,type Point,type Province,type World,type Crossing} from '../../packages/world/types';
 const source=(file:string)=>JSON.parse(readFileSync('material/europe/'+file+'.json','utf8'));
 const meta=source('metadata/map_metadata');
 const shapes=source('geometry/province_polygons_decoded').provinces as {province_id:number; components:Point[][]}[];
@@ -42,7 +42,7 @@ bridge('Strait of Gibraltar',132,398);bridge('Bosporus',305,320);bridge('Øresun
 bridge('Great Belt',424,242);bridge('Little Belt',422,424);bridge('Suez Canal',1449,1452);
 interface RawCountry {country_id:number;nation_name:string;capital_province_id:number;primary_color_hex:string}
 const cell=8,cols=Math.ceil(meta.width/cell),rows=Math.ceil(meta.height/cell);
-const world:World={version:1,width:meta.width,height:meta.height,cell,cols,rows,provinces,crossings,
+const world:World={via:{},version:1,width:meta.width,height:meta.height,cell,cols,rows,provinces,crossings,
  countries:source('metadata/countries').countries.map((c:RawCountry)=>({id:c.country_id,name:c.nation_name,capital:c.capital_province_id,color:c.primary_color_hex,cities:provinces.filter(p=>p.historical===c.country_id&&p.terrain==='city').length})),
  borders:source('topology/logical_border_segments').segments.filter((s:{province_id:number;neighbor_province_id:number|null})=>s.neighbor_province_id===null||s.province_id<s.neighbor_province_id).map((s:{province_id:number;neighbor_province_id:number|null;coordinates:Point[]})=>({a:s.province_id,b:s.neighbor_province_id,line:s.coordinates}))};
 const geo=new Geography(world), cells=new Int16Array(rows*cols), heights=new Uint8Array(rows*cols);
@@ -63,8 +63,23 @@ for(const c of playable(world)){
  const other=playable(world).filter(o=>o!==c);
  if(!p.neighbors.some(n=>!other.some(o=>byId.get(o.capital)!.neighbors.includes(n)||o.capital===n))) throw Error('Trapped capital '+c.name);
 }
+const links=new Uint8Array(cells.length), empty=new Set<number>();
+const opposite=[1,0,3,2,7,6,5,4];
+for(let i=0;i<cells.length;i++){
+  if(cells[i]===-1)continue;
+  const x=i%cols,y=Math.floor(i/cols),p:Point=[(x+0.5)*cell,(y+0.5)*cell];
+  for(const d of [1,3,6,7]){
+    const [dx,dy]=DIRECTIONS[d],nx=x+dx,ny=y+dy,n=ny*cols+nx;
+    if(nx<0||nx>=cols||ny>=rows||cells[n]===-1)continue;
+    const visited=new Set<number>();
+    if(!geo.clear(p,[(nx+0.5)*cell,(ny+0.5)*cell],empty,visited))continue;
+    links[i]|=1<<d;links[n]|=1<<opposite[d];
+    visited.delete(cells[i]);visited.delete(cells[n]);
+    if(visited.size){world.via[i*8+d]=[...visited];world.via[n*8+opposite[d]]=[...visited]}
+  }
+}
 const out='public/world';mkdirSync(out,{recursive:true});
-const files={'map.json':Buffer.from(JSON.stringify(world)),'grid.bin':Buffer.from(cells.buffer),'height.bin':Buffer.from(heights)};
+const files={'map.json':Buffer.from(JSON.stringify(world)),'links.bin':Buffer.from(links),'grid.bin':Buffer.from(cells.buffer),'height.bin':Buffer.from(heights)};
 const hashes:Record<string,string>={};
 for(const [file,data] of Object.entries(files)){writeFileSync(out+'/'+file,data);hashes[file]=createHash('sha256').update(data).digest('hex')}
 const id=createHash('sha256').update(Object.values(hashes).join('')).digest('hex');

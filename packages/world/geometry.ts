@@ -36,8 +36,8 @@ export class Geography {
   }
   // Split at every intersected political/coast/corridor edge. Testing open
   // intervals catches even a channel much narrower than a navigation cell.
-  clear(a:Point,b:Point,blocked:ReadonlySet<number>) {
-    const allowed=(p:Point)=>{const id=this.at(p);return id!==WATER && !blocked.has(id)};
+  clear(a:Point,b:Point,blocked:ReadonlySet<number>, crossed?:Set<number>) {
+    const allowed=(p:Point)=>{const id=this.at(p);crossed?.add(id);return id!==WATER && !blocked.has(id)};
     if(!allowed(a)||!allowed(b)) return false;
     const dx=b[0]-a[0], dy=b[1]-a[1], cuts=[0,1];
     const steps=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/(bucketSize/2)));

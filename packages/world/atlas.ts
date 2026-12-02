@@ -2,7 +2,7 @@ import {Geography} from './geometry';
 import type {World,Point} from './types';
 export class Atlas extends Geography {
   private boundaries: Uint8Array;
-  constructor(world:World,readonly id:string,readonly grid:Int16Array,readonly heights:Uint8Array){
+  constructor(world:World,readonly id:string,readonly grid:Int16Array,readonly heights:Uint8Array,readonly links:Uint8Array){
     super(world);
     this.boundaries=new Uint8Array(grid.length);
     const mark=(a:Point,b:Point)=>{
@@ -33,10 +33,10 @@ export async function loadAtlas(read:(name:string)=>Promise<ArrayBuffer>){
   const decode=(b:ArrayBuffer)=>JSON.parse(new TextDecoder().decode(b));
   const digest=async(b:ArrayBuffer)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
   const manifest=decode(await read('manifest.json'));
-  const names=['map.json','grid.bin','height.bin'];
+  const names=['map.json','links.bin','grid.bin','height.bin'];
   const buffers=await Promise.all(names.map(async n=>{
     const b=await read(n);if(await digest(b)!==manifest.hashes[n])throw Error('World artifact mismatch: '+n);return b;
   }));
   if(await digest(new TextEncoder().encode(names.map(n=>manifest.hashes[n]).join('')).buffer)!==manifest.id)throw Error('World manifest mismatch');
-  return new Atlas(decode(buffers[0]),manifest.id,new Int16Array(buffers[1]),new Uint8Array(buffers[2]));
+  return new Atlas(decode(buffers[0]),manifest.id,new Int16Array(buffers[2]),new Uint8Array(buffers[3]),new Uint8Array(buffers[1]));
 }

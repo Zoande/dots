@@ -9,8 +9,11 @@ export interface Crossing { name: string; provinces: [number, number]; a: Point;
 export interface World {
   version: 1; width: number; height: number; cell: number; cols: number; rows: number;
   provinces: Province[]; countries: Country[]; crossings: Crossing[];
+  via: Record<number,number[]>;
   borders: {a: number; b: number | null; line: Point[]}[];
 }
 export const playable = (w: World) => w.countries.filter(c => c.cities >= 5);
 export const distance = (a: Point, b: Point) => Math.hypot(a[0]-b[0], a[1]-b[1]);
 export const mix = (a: Point, b: Point, t: number): Point => [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+
+export const DIRECTIONS=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]] as const;
