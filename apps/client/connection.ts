@@ -8,6 +8,7 @@ type Reply=Extract<Packet,{type:'ack'}>;
 export class Connection {
  state?:Replica;country:number|null=null;speed=1;revision=-1;online=false;zone='UTC';
  private socket?:WebSocket;private stopped=false;private sample=0;private reconnect=500;
+ private retryTimer?:ReturnType<typeof setTimeout>;
  private pending=new Map<string,{request:Request;resolve:(r:Reply)=>void;reject:(e:Error)=>void}>();
  onChange?:(p:Exclude<Packet,Reply>)=>void;onStatus?:(s:string)=>void;
  constructor(private world:string){}
@@ -42,13 +43,17 @@ export class Connection {
    });
  }
  private retry(){
+   if(this.retryTimer||this.stopped)return;
    this.onStatus?.('Reconnecting');const delay=this.reconnect;this.reconnect=Math.min(10000,delay*2);
-   setTimeout(()=>{if(!this.stopped)this.connect().catch(()=>{if(!this.stopped&&this.socket?.readyState!==WebSocket.CLOSED)this.retry()})},delay);
+   this.retryTimer=setTimeout(()=>{
+     this.retryTimer=undefined;
+     if(!this.stopped)this.connect().catch(()=>this.retry());
+   },delay);
  }
  send(cmd:Omit<Extract<Request,{type:'claim'}>,'key'>|Omit<Extract<Request,{type:'order'}>,'key'>):Promise<Reply>{
    if(!this.online)return Promise.reject(Error('Reconnect before giving an order'));
    const request={...cmd,key:crypto.randomUUID()};
    return new Promise((resolve,reject)=>{this.pending.set(request.key,{request,resolve,reject});this.socket!.send(JSON.stringify(request))});
  }
- close(){this.stopped=true;this.socket?.close();for(const p of this.pending.values())p.reject(Error('Signed out'));this.pending.clear()}
+ close(){this.stopped=true;clearTimeout(this.retryTimer);this.socket?.close();for(const p of this.pending.values())p.reject(Error('Signed out'));this.pending.clear()}
 }
