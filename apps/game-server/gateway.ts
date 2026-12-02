@@ -62,9 +62,15 @@ export function gateway(server:Server,runtime:Runtime,secret:string){
        if(key)send({type:'ack',key,error});else socket.close(1008,error.slice(0,100))}
    });
  });
- const pulse=setInterval(()=>{
-   const {events}=runtime.advance(Date.now());broadcast(events);
- },1000);
+ let pending:Impact[]=[],lastPublish=0,stopped=false,pulse:ReturnType<typeof setTimeout>;
+ function step(){
+   if(stopped)return;
+   const now=Date.now(),result=runtime.advance(now,18);
+   pending.push(...result.events);
+   if(now-lastPublish>=1000){broadcast(pending);pending=[];lastPublish=now}
+   pulse=setTimeout(step,result.complete?100:0);
+ }
+ step();
  const save=setInterval(()=>{runtime.store.save(runtime.checkpoint);throttle.cleanup()},15000);
- return ()=>{clearInterval(pulse);clearInterval(save);for(const socket of ws.clients)socket.terminate();ws.close()};
+ return ()=>{stopped=true;clearTimeout(pulse);clearInterval(save);for(const socket of ws.clients)socket.terminate();ws.close()};
 }

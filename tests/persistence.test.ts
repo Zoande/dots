@@ -25,3 +25,13 @@ test('a week of restart recovery agrees with uninterrupted simulation',async()=>
    assert.throws(()=>store.load('another map'));separate.close();store.close();
  }finally{rmSync(dir,{recursive:true,force:true})}
 });
+test('a stale process cannot overwrite a newer checkpoint',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'dots-writers-')),file=join(dir,'world.sqlite');
+ const first=new WorldStore(file),second=new WorldStore(file);
+ try{
+   const a=new Runtime(atlas,first,0,1);first.save(a.checkpoint);
+   const b=new Runtime(atlas,second,0,1);claim(atlas,a.game,'first',1);first.save(a.checkpoint);
+   claim(atlas,b.game,'second',2);assert.throws(()=>second.save(b.checkpoint),/another process/);
+   assert.equal(first.load(atlas.id)!.game.seats[0].account,'first');
+ }finally{first.close();second.close();rmSync(dir,{recursive:true,force:true})}
+});
