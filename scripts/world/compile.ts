@@ -1,3 +1,4 @@
+import {marineContours} from './contours';
 import { readFileSync,writeFileSync,mkdirSync } from 'node:fs';
 import {createHash} from 'node:crypto';
 import {Geography,inside} from '../../packages/world/geometry';
@@ -42,9 +43,20 @@ bridge('Strait of Gibraltar',132,398);bridge('Bosporus',305,320);bridge('Øresun
 bridge('Great Belt',424,242);bridge('Little Belt',422,424);bridge('Suez Canal',1449,1452);
 interface RawCountry {country_id:number;nation_name:string;capital_province_id:number;primary_color_hex:string}
 const cell=8,cols=Math.ceil(meta.width/cell),rows=Math.ceil(meta.height/cell);
-const world:World={via:{},version:1,width:meta.width,height:meta.height,cell,cols,rows,provinces,crossings,
+const world:World={marine:[],via:{},version:1,width:meta.width,height:meta.height,cell,cols,rows,provinces,crossings,
  countries:source('metadata/countries').countries.map((c:RawCountry)=>({id:c.country_id,name:c.nation_name,capital:c.capital_province_id,color:c.primary_color_hex,cities:provinces.filter(p=>p.historical===c.country_id&&p.terrain==='city').length})),
  borders:source('topology/logical_border_segments').segments.filter((s:{province_id:number;neighbor_province_id:number|null})=>s.neighbor_province_id===null||s.province_id<s.neighbor_province_id).map((s:{province_id:number;neighbor_province_id:number|null;coordinates:Point[]})=>({a:s.province_id,b:s.neighbor_province_id,line:s.coordinates}))};
+// Closed polygon rings are authoritative. Some logical coastline records
+// omit their closing edge, which must still participate in segment tests.
+const edgeKey=(a:Point,b:Point)=>[a.join(','),b.join(',')].sort().join('/');
+const known=new Set(world.borders.flatMap(s=>s.line.slice(1).map((p,i)=>edgeKey(p,s.line[i]))));
+const missing=new Map<string,{a:number;b:number|null;line:Point[]}>();
+for(const p of provinces)for(const ring of p.rings)ring.forEach((v,i)=>{
+ const next=ring[(i+1)%ring.length],key=edgeKey(v,next);
+ if(known.has(key))return;
+ const prev=missing.get(key);if(prev)prev.b=p.id;else missing.set(key,{a:p.id,b:null,line:[v,next]});
+});
+world.borders.push(...missing.values());
 const geo=new Geography(world), cells=new Int16Array(rows*cols), heights=new Uint8Array(rows*cols);
 const peaks=provinces.filter(p=>p.terrain==='mountain').map(p=>p.center);
 for(let i=0;i<cells.length;i++){
@@ -55,7 +67,8 @@ for(let i=0;i<cells.length;i++){
    const dx=(x-px)/62,dy=(y-py)/48,r=dx*dx+dy*dy;
    if(r<6)height+=25*Math.exp(-r*1.35)*(0.88+0.12*Math.cos((x+y)/15));
  }
- heights[i]=Math.round(Math.min(64,height)*3);
+ const ridge=1-Math.abs(Math.sin(x*.047+y*.032+1.6*Math.sin(y*.021)));
+ heights[i]=Math.round(Math.min(64,height*(.64+.44*ridge+.14*Math.sin(x*.09-y*.058)))*3);
 }
 for(const c of playable(world)){
  const p=byId.get(c.capital);
@@ -63,6 +76,7 @@ for(const c of playable(world)){
  const other=playable(world).filter(o=>o!==c);
  if(!p.neighbors.some(n=>!other.some(o=>byId.get(o.capital)!.neighbors.includes(n)||o.capital===n))) throw Error('Trapped capital '+c.name);
 }
+world.marine=marineContours(cells,cols,rows,cell);
 const links=new Uint8Array(cells.length), empty=new Set<number>();
 const opposite=[1,0,3,2,7,6,5,4];
 for(let i=0;i<cells.length;i++){

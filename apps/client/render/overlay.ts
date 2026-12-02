@@ -10,6 +10,8 @@ export function chart(c:CanvasRenderingContext2D,f:Frame){
  c.lineWidth=.65;c.strokeStyle=f.day>.4?'#26495422':'#b1d6dc1e';
  for(let i=0;i<world.width;i+=240)line([[i,0],[i,world.height]],false);
  for(let i=0;i<world.height;i+=220)line([[0,i],[world.width,i]],false);
+ c.strokeStyle=f.day>.4?'rgba(234,244,226,.27)':'rgba(156,188,190,.18)';c.lineWidth=.8;
+ for(const coast of world.marine)line(coast,false);
  for(const b of world.borders){
    const owner=(id:number)=>f.state.lobby?f.atlas.provinces.get(id)!.historical:f.state.owners[id]??0;
    const coast=b.b===null,different=coast||owner(b.a)!==owner(b.b!);

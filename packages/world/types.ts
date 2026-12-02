@@ -9,7 +9,7 @@ export interface Crossing { name: string; provinces: [number, number]; a: Point;
 export interface World {
   version: 1; width: number; height: number; cell: number; cols: number; rows: number;
   provinces: Province[]; countries: Country[]; crossings: Crossing[];
-  via: Record<number,number[]>;
+  marine:Point[][];via: Record<number,number[]>;
   borders: {a: number; b: number | null; line: Point[]}[];
 }
 export const playable = (w: World) => w.countries.filter(c => c.cities >= 5);

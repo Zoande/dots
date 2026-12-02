@@ -1,5 +1,7 @@
+import {Relief} from './relief';
 import {project,paint,lit,water,countryColor,type Frame,type Surface} from './scene';
 export class CanvasMap implements Surface {
+  private relief?:Relief;
   constructor(private ctx:CanvasRenderingContext2D){}
   draw(f:Frame){
     const c=this.ctx,ratio=c.canvas.width/f.width;c.setTransform(ratio,0,0,ratio,0,0);
@@ -8,15 +10,12 @@ export class CanvasMap implements Surface {
       const center=project(f,p.center);
       const color=paint(p,f.state);
       c.fillStyle=lit(color,f.day);
-      if(p.terrain==='mountain'){
-        const r=Math.max(4,70*f.height/f.camera.distance),g=c.createRadialGradient(center[0]-r/5,center[1]-r/3,0,...center,r);
-        g.addColorStop(0,lit(color.map(v=>Math.min(1,v*1.14)) as typeof color,f.day));g.addColorStop(.58,lit(color.map(v=>v*.84) as typeof color,f.day));g.addColorStop(1,lit(color,f.day));c.fillStyle=g;
-      }
       for(const ring of p.rings){
         c.beginPath();ring.forEach((v,i)=>{const q=project(f,v,f.atlas.height(v));if(i)c.lineTo(...q);else c.moveTo(...q)});c.closePath();c.fill();
         c.lineWidth=.6;c.strokeStyle=lit(color,f.day);c.stroke();
       }
     }
+    (this.relief??=new Relief(f.atlas)).draw(c,f);
     for(const p of f.atlas.world.provinces.filter(p=>p.terrain==='city')){
       const [x,y]=project(f,p.center,f.atlas.height(p.center)),size=Math.min(12,2.4*f.height/f.camera.distance);
       if(size<1.2)continue;
