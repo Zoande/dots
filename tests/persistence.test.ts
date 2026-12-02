@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {diskAtlas} from '../scripts/world/load';
+import {WorldStore} from '../apps/game-server/persistence';
+import {Runtime} from '../apps/game-server/runtime';
+import {claim} from '../packages/game-core/territory';
+import {issue} from '../packages/game-core/orders';
+const atlas=await diskAtlas();
+test('a week of restart recovery agrees with uninterrupted simulation',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'dots-recovery-')),file=join(dir,'world.sqlite');
+ try{
+   let store=new WorldStore(file);const r=new Runtime(atlas,store,0,1);claim(atlas,r.game,'A',1);
+   const id=issue(r.sim.nav,r.game,1,{source:{kind:'province',id:1},target:atlas.provinces.get(3)!.center,percent:65,queue:false});
+   issue(r.sim.nav,r.game,1,{source:{kind:'army',id},target:atlas.provinces.get(1)!.center,percent:100,queue:true});
+   r.advance(18_000,1000);store.save(r.checkpoint,'A',{type:'ack',key:'once',army:id});
+   const copy=structuredClone(r.checkpoint);store.close();
+   store=new WorldStore(file);const restored=new Runtime(atlas,store,1,1);
+   assert.deepEqual(restored.checkpoint,copy);assert.equal(store.receipt('A','once')?.army,id);
+   const separate=new WorldStore(':memory:');separate.save(copy);const reference=new Runtime(atlas,separate,1,1);
+   const end=7*86400_000;while(!reference.advance(end,100).complete){}
+   await restored.recover(end,1);assert.deepEqual(restored.game,reference.game);
+   assert.throws(()=>store.load('another map'));separate.close();store.close();
+ }finally{rmSync(dir,{recursive:true,force:true})}
+});
