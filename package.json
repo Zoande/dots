@@ -2,25 +2,16 @@
   "name": "dots",
   "version": "0.1.0",
   "description": "A persistent, real-time territory game played on 634 historical European provinces. The authoritative TypeScript simulation and both renderers share a compiled version of the same map.",
-  "main": "index.js",
-  "directories": {
-    "test": "tests"
-  },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "tsx --test tests/*.test.ts",
+    "world": "tsx scripts/world/compile.ts",
+    "check": "tsc --noEmit"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Zoande/dots.git"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
   "type": "module",
-  "bugs": {
-    "url": "https://github.com/Zoande/dots/issues"
-  },
-  "homepage": "https://github.com/Zoande/dots#readme",
   "engines": {
     "node": ">=24"
   },
