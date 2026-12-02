@@ -1,3 +1,4 @@
+import { ReplicaClock } from './clock';
 import type { Command, Packet, Replica } from '../../packages/protocol';
 export async function api<T>(url: string, body?: unknown): Promise<T> {
   const response = await fetch(
@@ -25,7 +26,7 @@ export class Connection {
   zone = 'UTC';
   private socket?: WebSocket;
   private stopped = false;
-  private sample = 0;
+  private clock = new ReplicaClock();
   private reconnect = 500;
   private retryTimer?: ReturnType<typeof setTimeout>;
   private pending = new Map<
@@ -36,10 +37,7 @@ export class Connection {
   onStatus?: (s: string) => void;
   constructor(private world: string) {}
   get now() {
-    return (
-      (this.state?.time ?? 0) +
-      Math.min(this.online ? 1500 : 0, performance.now() - this.sample) * this.speed
-    );
+    return this.clock.read();
   }
   async connect() {
     this.stopped = false;
@@ -97,10 +95,15 @@ export class Connection {
           }
         }
         this.revision = p.revision;
-        this.sample = performance.now();
+        this.clock.sync(
+          this.state!.time + Math.max(0, Math.min(1000, (p.epoch - p.anchorWall) * this.speed)),
+          this.speed,
+          p.type === 'baseline',
+        );
         this.onChange?.(p);
       };
       s.onclose = () => {
+        this.clock.freeze();
         this.online = false;
         reject(Error('Game connection interrupted'));
         if (!this.stopped) this.retry();

@@ -7,7 +7,7 @@ import '@fontsource/instrument-serif/latin-400.css';
 import '@fontsource/instrument-serif/latin-400-italic.css';
 import './style.css';
 import { loadAtlas } from '../../packages/world/atlas';
-import { playable } from '../../packages/world/types';
+import { reservations } from '../../packages/game-core/territory';
 import { march } from '../../packages/game-core/formation';
 import { RULES } from '../../packages/game-core/model';
 import { MapView } from './render/map';
@@ -57,14 +57,7 @@ async function start() {
     const state = view.state;
     state.lobby = conn.country === null;
     lobby.claimed = r.seats.map((s) => s.country);
-    const blocked = new Set<number>();
-    for (const c of playable(atlas.world).filter((c) => !lobby.claimed.includes(c.id))) {
-      blocked.add(c.capital);
-      atlas.provinces.get(c.capital)!.neighbors.forEach((n) => blocked.add(n));
-    }
-    for (const c of playable(atlas.world).filter((c) => lobby.claimed.includes(c.id)))
-      blocked.delete(c.capital);
-    state.reserved = blocked;
+    state.reserved = reservations(atlas, r);
     if (p.type === 'baseline' || Object.keys(p.garrisons).length) {
       for (const [id, g] of Object.entries(r.garrisons)) {
         state.owners[+id] = g.owner;

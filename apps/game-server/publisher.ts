@@ -8,7 +8,7 @@ export class Publisher {
   revision = 0;
   private forts = new Map<number, string>();
   private armies = new Map<number, { ids: Set<number>; queue: string }>();
-  delta(g: Game, impacts: Impact[]): Extract<Packet, { type: 'delta' }> {
+  delta(g: Game, impacts: Impact[], anchorWall: number): Extract<Packet, { type: 'delta' }> {
     const garrisons: Record<number, Garrison> = {},
       add: Game['armies'] = [],
       remove: number[] = [],
@@ -46,6 +46,7 @@ export class Publisher {
       revision: ++this.revision,
       time: g.time,
       epoch: Date.now(),
+      anchorWall,
       seats: seats(g),
       garrisons,
       add,

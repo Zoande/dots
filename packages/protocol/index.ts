@@ -45,6 +45,7 @@ export type Packet =
       speed: number;
       zone: string;
       epoch: number;
+      anchorWall: number;
     }
   | {
       type: 'delta';
@@ -52,6 +53,7 @@ export type Packet =
       revision: number;
       time: number;
       epoch: number;
+      anchorWall: number;
       seats: PublicSeat[];
       garrisons: Record<number, Garrison>;
       add: Army[];

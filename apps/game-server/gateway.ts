@@ -15,9 +15,9 @@ export function gateway(server: Server, runtime: Runtime, secret: string) {
   const pub = new Publisher(),
     clients = new Map<WebSocket, string>(),
     throttle = new RateLimiter(60, 60_000);
-  pub.delta(runtime.game, []);
+  pub.delta(runtime.game, [], runtime.checkpoint.wall);
   function broadcast(events: Impact[]) {
-    const payload = JSON.stringify(pub.delta(runtime.game, events));
+    const payload = JSON.stringify(pub.delta(runtime.game, events, runtime.checkpoint.wall));
     for (const socket of clients.keys())
       if (socket.readyState === WebSocket.OPEN) {
         if (socket.bufferedAmount > 4_000_000) socket.close(1013, 'Reconnect to synchronize');
@@ -44,6 +44,7 @@ export function gateway(server: Server, runtime: Runtime, secret: string) {
         speed: runtime.checkpoint.speed,
         zone,
         epoch: Date.now(),
+        anchorWall: runtime.checkpoint.wall,
       });
     const deadline = setTimeout(() => socket.close(1008, 'Ticket required'), 8000);
     socket.on('error', () => socket.terminate());

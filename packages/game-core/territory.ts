@@ -29,7 +29,7 @@ export function seedGame(atlas: Atlas, now: number, seed = 23114): Game {
     armies: [],
   };
 }
-export function reservations(atlas: Atlas, game: Game) {
+export function reservations(atlas: Atlas, game: { seats: { country: number }[] }) {
   const unclaimed = playable(atlas.world).filter(
     (c) => !game.seats.some((s) => s.country === c.id),
   );
