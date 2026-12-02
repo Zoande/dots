@@ -8,7 +8,8 @@
     "check": "tsc --noEmit",
     "start": "tsx scripts/start.ts",
     "build": "npm run check && vite build",
-    "dev": "npm run build && npm start"
+    "dev": "npm run build && npm start",
+    "qa:browser": "npm run build && tsx scripts/qa/browser.ts"
   },
   "repository": {
     "type": "git",
