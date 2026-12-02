@@ -23,18 +23,34 @@ export function columns(nav:Navigator,path:Point[],width:number,blocked:Readonly
    for(let j=1;j<=n;j++)spine.push(mix(path[i-1],path[i],j/n));
  }
  const end=spine.at(-1)!;
+ const half=(width-1)*RULES.spacing/2;
+ const sections=spine.map((base,i)=>{
+   const a=spine[Math.max(0,i-1)],b=spine[Math.min(spine.length-1,i+1)];
+   const length=distance(a,b)||1,nx=-(b[1]-a[1])/length,ny=(b[0]-a[0])/length;
+   const reach=(side:number)=>distance(base,clipped(atlas,base,[base[0]+nx*half*side,base[1]+ny*half*side],blocked));
+   const left=reach(-1),right=reach(1);
+   return {base,nx,ny,left,right,lanes:Math.max(1,Math.min(width,1+Math.floor((left+right+.01)/RULES.spacing)))};
+ });
  return Array.from({length:width},(_,col)=>{
-   const offset=(col-(width-1)/2)*RULES.spacing;
-   const points:Point[]=[spine[0]];
-   for(let i=0;i<spine.length;i++){
-     const base=spine[i],a=spine[Math.max(0,i-1)],b=spine[Math.min(spine.length-1,i+1)];
-     const length=distance(a,b)||1;
+   const centered=col-(width-1)/2;
+   const points:Point[]=[spine[0]],delay=[0];
+   let accumulated=0;
+   for(let i=0;i<sections.length;i++){
+     const {base,nx,ny,left,right,lanes}=sections[i];
+     const compression=width===1?0:centered/(width-1)*2;
+     const offset=compression*(centered<0?left:right);
      const lateral=offset*(converge?Math.min(1,distance(base,end)/(Math.abs(offset)*.85+8)):1);
-     const target=clipped(atlas,base,[base[0]-(b[1]-a[1])/length*lateral,base[1]+(b[0]-a[0])/length*lateral],blocked);
-     if(i && !atlas.clear(points.at(-1)!,target,blocked))points.push(spine[i-1],base);
-     points.push(target);
+     const target:Point=[base[0]+nx*lateral,base[1]+ny*lateral];
+     if(i && !atlas.clear(points.at(-1)!,target,blocked)){
+       points.push(spine[i-1],base);delay.push(accumulated,accumulated);
+     }
+     // A passage with fewer usable lanes meters successive files into the
+     // opening. Retain the time spent waiting after the column spreads again.
+     if(i)accumulated=Math.max(accumulated,Math.floor(col/lanes)*RULES.spacing);
+     points.push(target);delay.push(accumulated);
    }
-   return makeTrack(atlas,points);
+   const track=makeTrack(atlas,points);
+   track.costs=track.costs.map((cost,i)=>cost+delay[i]);return track;
  });
 }
 export function march(track:Track,t:Troop,now:number,stopBefore:number):{p:Point;done:boolean}{

@@ -7,9 +7,10 @@ export interface MapState {
   reserved:Set<number>; troops:{id:number;p:Point;color:string}[];
   path:Point[]; impacts:{p:Point;born:number}[];
 }
-export interface Frame {atlas:Atlas;camera:StrategyCamera;state:MapState;day:number;width:number;height:number}
+export interface Frame {revision:number;atlas:Atlas;camera:StrategyCamera;state:MapState;day:number;width:number;height:number}
 export const palette=['#c37f66','#7fa1c4','#d4a976','#b4a1bf','#a6b87d','#cc929b','#97b4a7','#b2ac84','#cda276','#8cacb5','#bbb185','#bf8f77','#84ada5','#af94ab','#c29f6a','#8ca8ba','#a1b58a','#c58781','#b59e84','#96b5bd','#a9a0bb','#bbab76'];
-export const countryColor=(id:number)=>palette[(id-1)%palette.length];
+const seatIds=[1,2,3,4,5,6,7,8,9,12,14,15,19,23,36,39,40,42,43,45,46,48];
+export const countryColor=(id:number)=>palette[seatIds.includes(id)?seatIds.indexOf(id):(id*7)%palette.length];
 export function rgb(hex:string):RGB {return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255) as RGB}
 export function paint(p:Province,state:MapState):RGB {
   const owner=state.lobby?p.historical:state.owners[p.id];
