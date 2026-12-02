@@ -1,3 +1,4 @@
+import {line as strokePath,polygon} from './paths';
 import type {Frame} from './scene';
 import {project,countryColor} from './scene';
 import {playable,type Point} from '../../../packages/world/types';
@@ -10,9 +11,7 @@ function reservationPattern(c:CanvasRenderingContext2D){
 }
 export function chart(c:CanvasRenderingContext2D,f:Frame){
  const {world}=f.atlas,zoom=f.height/f.camera.distance;
- const line=(points:Point[],raised=true)=>{
-   c.beginPath();points.forEach((v,i)=>{const [x,y]=project(f,v,raised?f.atlas.height(v):0);if(i)c.lineTo(x,y);else c.moveTo(x,y)});c.stroke();
- };
+ const line=(points:Point[],raised=true)=>strokePath(c,f,points,raised);
  // Survey grid and engraved marine type stay anchored to the map while orbiting.
  c.lineWidth=.65;c.strokeStyle=f.day>.4?'#26495422':'#b1d6dc1e';
  for(let i=0;i<world.width;i+=240)line([[i,0],[i,world.height]],false);
@@ -22,7 +21,7 @@ export function chart(c:CanvasRenderingContext2D,f:Frame){
  if(!f.state.lobby){
    c.fillStyle=reservationPattern(c)??'transparent';
    for(const id of f.state.reserved)for(const ring of f.atlas.provinces.get(id)!.rings){
-     c.beginPath();ring.forEach((v,i)=>{const q=project(f,v,f.atlas.height(v));i?c.lineTo(...q):c.moveTo(...q)});c.closePath();c.fill();
+     if(polygon(c,f,ring))c.fill();
    }
  }
  for(const b of world.borders){

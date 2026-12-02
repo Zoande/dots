@@ -1,3 +1,4 @@
+import {polygon} from './paths';
 import {Relief} from './relief';
 import {project,paint,lit,water,countryColor,type Frame,type Surface} from './scene';
 export class CanvasMap implements Surface {
@@ -11,7 +12,7 @@ export class CanvasMap implements Surface {
       const color=paint(p,f.state);
       c.fillStyle=lit(color,f.day);
       for(const ring of p.rings){
-        c.beginPath();ring.forEach((v,i)=>{const q=project(f,v,f.atlas.height(v));if(i)c.lineTo(...q);else c.moveTo(...q)});c.closePath();c.fill();
+        if(!polygon(c,f,ring))continue;c.fill();
         c.lineWidth=.6;c.strokeStyle=lit(color,f.day);c.stroke();
       }
     }

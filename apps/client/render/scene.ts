@@ -20,8 +20,8 @@ export function paint(p:Province,state:MapState):RGB {
 }
 export function lit(color:RGB,day:number){return 'rgb('+color.map((v,i)=>Math.round(v*255*([0.49,0.61,0.73][i]+day*[0.51,0.39,0.27][i]))).join(',')+')'}
 export function daylight(epoch:number,timeZone:string){
-  const parts=new Intl.DateTimeFormat('en-GB',{timeZone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(epoch);
-  const h=Number(parts.find(p=>p.type==='hour')!.value)+Number(parts.find(p=>p.type==='minute')!.value)/60;
+  const parts=new Intl.DateTimeFormat('en-GB',{timeZone,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(epoch);
+  const h=Number(parts.find(p=>p.type==='hour')!.value)+Number(parts.find(p=>p.type==='minute')!.value)/60+Number(parts.find(p=>p.type==='second')!.value)/3600;
   const sun=Math.max(0,Math.min(1,0.5+1.5*Math.cos((h-12)*Math.PI/12)));
   return sun*sun*(3-2*sun);
 }

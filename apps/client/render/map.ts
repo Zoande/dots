@@ -54,7 +54,7 @@ export class MapView {
      if(v===1)this.transition=undefined;
    }
    this.camera.resize(width,height);this.camera.update(Math.min(.05,(now-this.last)/1000));this.last=now;this.onFrame?.();
-   if(now-this.sample>20000){this.day=daylight(Date.now()+this.epochOffset,this.zone);this.sample=now}
+   if(now-this.sample>1000){this.day=Math.round(daylight(Date.now()+this.epochOffset,this.zone)*255)/255;this.sample=now}
    const f:Frame={revision:this.revision,atlas:this.atlas,camera:this.camera,state:this.state,day:this.day,width,height};
    const key=[this.revision,this.camera.revision,this.day,width,height,dpr].join('/');
    if(this.surfaceKey!==key||this.state.troops.length||this.hadTroops){this.surface.draw(f);this.surfaceKey=key;this.hadTroops=!!this.state.troops.length}
