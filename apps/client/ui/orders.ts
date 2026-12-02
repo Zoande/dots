@@ -9,6 +9,7 @@ interface Drag {source:Source;start:Point;target:Point;x:number;y:number;count:n
 export class Orders {
  private worker=new Worker(new URL('../route-worker.ts',import.meta.url),{type:'module'});
  private seq=0;private timer?:ReturnType<typeof setTimeout>;private lastArmy?:number;private drag?:Drag;
+ onArmy?:(id:number)=>void;
  onPick?:(id:number)=>void;
  constructor(private view:MapView,private conn:Connection){
    const input=view.input;
@@ -17,7 +18,7 @@ export class Orders {
    input.addEventListener('pointerup',this.up);input.addEventListener('pointercancel',()=>this.reset());
    this.worker.onmessage=({data})=>{
      if(data.seq!==this.seq||!this.drag)return;
-     this.view.state.path=data.path??[];this.preview(data.error??((this.drag.queue?'Queue waypoint':this.drag.count+' troops')+' · '+duration(data.seconds)+' travel'));
+     this.view.state.path=data.path??[];this.preview(data.error??((this.drag.queue?'Queue waypoint':this.drag.count+' troops')+' · '+duration(data.seconds)+(data.last-data.seconds>60?' – '+duration(data.last):'')+' travel'));
    };
    const slider=el<HTMLInputElement>('percent');slider.oninput=()=>{el('percentage').textContent=slider.value+'%'};
  }
@@ -42,6 +43,11 @@ export class Orders {
    if(!source&&center&&world.garrisons[id]?.owner===conn.country&&world.garrisons[id].count>0){source={kind:'province',id};count=world.garrisons[id].count}
    if(e.shiftKey&&last&&source?.kind!=='army'){source={kind:'army',id:last.id};count=last.troops.length;start=last.queue.at(-1)??last.target}
    if(!source)return;
+   if(source.kind==='army'){
+     const selected=world.armies.find(a=>a.id===source!.id)!;
+     this.onArmy?.(selected.id);
+     if(e.shiftKey)start=selected.queue.at(-1)??selected.target;
+   }
    e.stopImmediatePropagation();e.preventDefault();inputCapture(this.view.input,e.pointerId);
    this.drag={pointer:e.pointerId,source,start,target:p,x:e.clientX,y:e.clientY,count:sendCount(count,+el<HTMLInputElement>('percent').value),queue:e.shiftKey};
    this.move(e);
@@ -53,7 +59,7 @@ export class Orders {
    d.target=p;d.queue=e.shiftKey;clearTimeout(this.timer);const seq=++this.seq;
    const id=this.view.atlas.at(p);this.view.state.path=[];
    if(id===-1||this.view.state.reserved.has(id)){this.preview(id===-1?'Water is impassable':'Reserved starting territory');return}
-   this.preview('Calculating route…');this.timer=setTimeout(()=>this.worker.postMessage({seq,start:d.start,end:p,blocked:[...this.view.state.reserved]}),85);
+   this.preview('Calculating route…');this.timer=setTimeout(()=>this.worker.postMessage({seq,start:d.start,end:p,blocked:[...this.view.state.reserved],count:d.count,garrison:d.source.kind==='province',objective:this.target(e).center}),85);
  };
  private reset(){this.drag=undefined;this.seq++;clearTimeout(this.timer);this.view.state.path=[];el('preview').hidden=true}
  private up=(e:PointerEvent)=>{

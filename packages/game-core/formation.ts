@@ -53,6 +53,13 @@ export function columns(nav:Navigator,path:Point[],width:number,blocked:Readonly
    track.costs=track.costs.map((cost,i)=>cost+delay[i]);return track;
  });
 }
+export function rowTiming(now:number,row:number,column:number,rowSize:number){
+ const start=now+row*Math.max(RULES.rowMs,RULES.spacing/SPEED*1000);
+ return {born:start+RULES.rowMs*column/rowSize,release:start+RULES.rowMs};
+}
+export function completion(track:Track,release:number,stopBefore:number){
+ return release+Math.max(0,track.costs.at(-1)!-stopBefore-track.costs[1])/SPEED*1000;
+}
 function position(track:Track,cost:number,first=1):Point{
  let lo=first,hi=track.costs.length-1;
  while(lo<hi){const m=(lo+hi)>>1;if(track.costs[m]<cost)lo=m+1;else hi=m}

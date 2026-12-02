@@ -1,7 +1,7 @@
 import {Navigator,SPEED} from '../navigation/route';
 import {distance,type Point} from '../world/types';
 import {RULES,sendCount,type Game,type Army,type Order,type Troop} from './model';
-import {columns,makeTrack,widthFor} from './formation';
+import {columns,makeTrack,widthFor,rowTiming} from './formation';
 import {refreshTimer,reservations} from './territory';
 export function issue(nav:Navigator,g:Game,owner:number,order:Order){
  const {source,target,percent}=order,atlas=nav.atlas,blocked=reservations(atlas,g);
@@ -26,8 +26,8 @@ export function issue(nav:Navigator,g:Game,owner:number,order:Order){
  for(let i=0;i<count;i++){
    const col=i%width,row=Math.floor(i/width),rowSize=Math.min(width,count-row*width);
    const previous=candidates?.[i];
-   const start=g.time+row*Math.max(RULES.rowMs,RULES.spacing/SPEED*1000);
-   let born=start+RULES.rowMs*col/rowSize,release=start+RULES.rowMs,join:Troop['join'];
+   let {born,release}=rowTiming(g.time,row,col,rowSize);
+   let join:Troop['join'];
    if(previous){
      // Moving detachments keep their identities and physical origin. The first
      // join is marched normally; only a garrison uses accelerated assembly.
