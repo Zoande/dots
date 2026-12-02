@@ -1,8 +1,14 @@
-interface Window { startedAt: number; attempts: number }
+interface Window {
+  startedAt: number;
+  attempts: number;
+}
 
 export class RateLimiter {
   private readonly windows = new Map<string, Window>();
-  constructor(private readonly maximum = 20, private readonly durationMs = 15 * 60_000) {}
+  constructor(
+    private readonly maximum = 20,
+    private readonly durationMs = 15 * 60_000,
+  ) {}
   consume(key: string): boolean {
     const now = Date.now();
     const window = this.windows.get(key);
@@ -15,6 +21,7 @@ export class RateLimiter {
   }
   cleanup(): void {
     const now = Date.now();
-    for (const [key, window] of this.windows) if (now - window.startedAt >= this.durationMs) this.windows.delete(key);
+    for (const [key, window] of this.windows)
+      if (now - window.startedAt >= this.durationMs) this.windows.delete(key);
   }
 }

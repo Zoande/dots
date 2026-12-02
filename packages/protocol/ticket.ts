@@ -20,10 +20,12 @@ export function verifyGameTicket(token: string, secret: string): GameTicketClaim
   const expected = signature(payload, secret);
   const a = Buffer.from(supplied);
   const b = Buffer.from(expected);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) throw new Error('Invalid game ticket signature.');
+  if (a.length !== b.length || !timingSafeEqual(a, b))
+    throw new Error('Invalid game ticket signature.');
   const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as GameTicketClaims;
   if (claims.audience !== 'game-server') throw new Error('Invalid game ticket audience.');
   if (claims.protocolVersion !== PROTOCOL_VERSION) throw new Error('Unsupported protocol version.');
-  if (!Number.isFinite(claims.expiresAt) || claims.expiresAt <= Date.now()) throw new Error('Game ticket expired.');
+  if (!Number.isFinite(claims.expiresAt) || claims.expiresAt <= Date.now())
+    throw new Error('Game ticket expired.');
   return claims;
 }

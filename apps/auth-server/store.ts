@@ -1,4 +1,10 @@
-import { randomBytes, randomUUID, scrypt as nodeScrypt, timingSafeEqual, createHash } from 'node:crypto';
+import {
+  randomBytes,
+  randomUUID,
+  scrypt as nodeScrypt,
+  timingSafeEqual,
+  createHash,
+} from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { promisify } from 'node:util';
 
@@ -38,7 +44,8 @@ export class AuthStore {
   constructor(databasePath = ':memory:') {
     this.database = new DatabaseSync(databasePath);
     this.database.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
-    if (databasePath !== ':memory:') this.database.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;');
+    if (databasePath !== ':memory:')
+      this.database.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;');
     this.database.exec(`
       CREATE TABLE IF NOT EXISTS accounts (
         id TEXT PRIMARY KEY,
@@ -62,18 +69,38 @@ export class AuthStore {
   async register(username: string, password: string): Promise<Account> {
     const normalizedUsername = normalizeUsername(username);
     validatePassword(password);
-    const existing = this.database.prepare('SELECT 1 FROM accounts WHERE normalized_username = ?').get(normalizedUsername);
-    if (existing || this.pendingRegistrations.has(normalizedUsername)) throw new Error('Username is already registered.');
+    const existing = this.database
+      .prepare('SELECT 1 FROM accounts WHERE normalized_username = ?')
+      .get(normalizedUsername);
+    if (existing || this.pendingRegistrations.has(normalizedUsername))
+      throw new Error('Username is already registered.');
     this.pendingRegistrations.add(normalizedUsername);
     try {
       const salt = randomBytes(16).toString('base64url');
-      const passwordHash = (await scrypt(password, salt, 64) as Buffer).toString('base64url');
-      const account = { id: randomUUID(), username: username.trim(), normalizedUsername, passwordHash, passwordSalt: salt };
+      const passwordHash = ((await scrypt(password, salt, 64)) as Buffer).toString('base64url');
+      const account = {
+        id: randomUUID(),
+        username: username.trim(),
+        normalizedUsername,
+        passwordHash,
+        passwordSalt: salt,
+      };
       try {
-        this.database.prepare(`
+        this.database
+          .prepare(
+            `
           INSERT INTO accounts (id, username, normalized_username, password_hash, password_salt, created_at)
           VALUES (?, ?, ?, ?, ?, ?)
-        `).run(account.id, account.username, account.normalizedUsername, account.passwordHash, account.passwordSalt, Date.now());
+        `,
+          )
+          .run(
+            account.id,
+            account.username,
+            account.normalizedUsername,
+            account.passwordHash,
+            account.passwordSalt,
+            Date.now(),
+          );
       } catch (error) {
         if (/unique|constraint/i.test(error instanceof Error ? error.message : String(error))) {
           throw new Error('Username is already registered.');
@@ -88,37 +115,51 @@ export class AuthStore {
 
   async authenticate(username: string, password: string): Promise<Account | null> {
     const normalized = username.trim().toLocaleLowerCase('en-US');
-    const row = this.database.prepare(`
+    const row = this.database
+      .prepare(
+        `
       SELECT id, username, normalized_username, password_hash, password_salt
       FROM accounts WHERE normalized_username = ?
-    `).get(normalized) as unknown as AccountRow | undefined;
+    `,
+      )
+      .get(normalized) as unknown as AccountRow | undefined;
     if (!row) {
       await scrypt(password, 'invalid-account-timing-salt', 64);
       return null;
     }
     const account = accountFromRow(row);
-    const supplied = await scrypt(password, account.passwordSalt, 64) as Buffer;
+    const supplied = (await scrypt(password, account.passwordSalt, 64)) as Buffer;
     const expected = Buffer.from(account.passwordHash, 'base64url');
-    return supplied.length === expected.length && timingSafeEqual(supplied, expected) ? account : null;
+    return supplied.length === expected.length && timingSafeEqual(supplied, expected)
+      ? account
+      : null;
   }
 
   createSession(accountId: string, ttlMs: number): { token: string; expiresAt: number } {
     const token = randomBytes(32).toString('base64url');
     const expiresAt = Date.now() + ttlMs;
-    this.database.prepare(`
+    this.database
+      .prepare(
+        `
       INSERT INTO sessions (token_hash, account_id, expires_at, created_at) VALUES (?, ?, ?, ?)
-    `).run(hashToken(token), accountId, expiresAt, Date.now());
+    `,
+      )
+      .run(hashToken(token), accountId, expiresAt, Date.now());
     return { token, expiresAt };
   }
 
   sessionAccount(token: string | undefined): Account | null {
     if (!token) return null;
     const tokenHash = hashToken(token);
-    const row = this.database.prepare(`
+    const row = this.database
+      .prepare(
+        `
       SELECT a.id, a.username, a.normalized_username, a.password_hash, a.password_salt, s.expires_at
       FROM sessions s JOIN accounts a ON a.id = s.account_id
       WHERE s.token_hash = ?
-    `).get(tokenHash) as unknown as (AccountRow & { expires_at: number }) | undefined;
+    `,
+      )
+      .get(tokenHash) as unknown as (AccountRow & { expires_at: number }) | undefined;
     if (!row) return null;
     if (row.expires_at <= Date.now()) {
       this.database.prepare('DELETE FROM sessions WHERE token_hash = ?').run(tokenHash);
@@ -128,22 +169,29 @@ export class AuthStore {
   }
 
   revoke(token: string | undefined): void {
-    if (token) this.database.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hashToken(token));
+    if (token)
+      this.database.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hashToken(token));
   }
 
   cleanup(): void {
     this.database.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(Date.now());
   }
 
-  close(): void { this.database.close(); }
+  close(): void {
+    this.database.close();
+  }
 }
 
-function hashToken(token: string): string { return createHash('sha256').update(token).digest('base64url'); }
+function hashToken(token: string): string {
+  return createHash('sha256').update(token).digest('base64url');
+}
 function normalizeUsername(username: string): string {
   const trimmed = username.trim();
-  if (!/^[\p{L}\p{N}_ .-]{3,32}$/u.test(trimmed)) throw new Error('Username must be 3–32 characters.');
+  if (!/^[\p{L}\p{N}_ .-]{3,32}$/u.test(trimmed))
+    throw new Error('Username must be 3–32 characters.');
   return trimmed.toLocaleLowerCase('en-US');
 }
 function validatePassword(password: string): void {
-  if (password.length < 8 || password.length > 256) throw new Error('Password must be 8–256 characters.');
+  if (password.length < 8 || password.length > 256)
+    throw new Error('Password must be 8–256 characters.');
 }

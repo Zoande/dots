@@ -29,7 +29,9 @@ export class StrategyCamera {
   /** True while the pointer is actively panning/orbiting — callers that do
    *  expensive per-move work (picking, hover raycasts) should skip it here,
    *  since the user is manipulating the view, not aiming at anything. */
-  get isDragging(): boolean { return this.dragMode !== null; }
+  get isDragging(): boolean {
+    return this.dragMode !== null;
+  }
   private dragPointerId: number | null = null;
   private lastPointer = [0, 0];
   private readonly activeTouches = new Map<number, { x: number; y: number }>();
@@ -44,7 +46,15 @@ export class StrategyCamera {
   private readonly rayDirection = vec3.create();
   private readonly ray = { origin: this.rayOrigin, direction: this.rayDirection };
   private readonly groundPointScratch = vec3.create();
-  private matrixState = [Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN];
+  private matrixState = [
+    Number.NaN,
+    Number.NaN,
+    Number.NaN,
+    Number.NaN,
+    Number.NaN,
+    Number.NaN,
+    Number.NaN,
+  ];
 
   constructor() {
     vec3.set(this.target, this.worldWidth * 0.5, 0, this.worldHeight * 0.5);
@@ -123,7 +133,11 @@ export class StrategyCamera {
     if (this.keys.has('Equal') || this.keys.has('NumpadAdd')) zoomKey -= 1;
     if (this.keys.has('Minus') || this.keys.has('NumpadSubtract')) zoomKey += 1;
     if (zoomKey !== 0) {
-      this.distance = clamp(this.distance * Math.exp(zoomKey * 1.6 * deltaSeconds), this.minDistance, this.maxDistance);
+      this.distance = clamp(
+        this.distance * Math.exp(zoomKey * 1.6 * deltaSeconds),
+        this.minDistance,
+        this.maxDistance,
+      );
     }
     this.normalizeTarget();
     this.recalculateMatrices();
@@ -159,17 +173,33 @@ export class StrategyCamera {
   }
 
   private recalculateMatrices(): void {
-    this.distance = Math.max(this.distance, this.minimumAltitude / Math.max(0.12, Math.sin(this.pitch)));
+    this.distance = Math.max(
+      this.distance,
+      this.minimumAltitude / Math.max(0.12, Math.sin(this.pitch)),
+    );
     const nextState = [
-      this.target[0], this.target[2], this.distance, this.yaw, this.pitch, this.viewportWidth, this.viewportHeight,
+      this.target[0],
+      this.target[2],
+      this.distance,
+      this.yaw,
+      this.pitch,
+      this.viewportWidth,
+      this.viewportHeight,
     ];
-    if (nextState.every((value, index) => Math.abs(value - this.matrixState[index]) < 0.00001)) return;
+    if (nextState.every((value, index) => Math.abs(value - this.matrixState[index]) < 0.00001))
+      return;
     this.matrixState = nextState;
     const horizontal = Math.cos(this.pitch) * this.distance;
     this.position[0] = this.target[0] + Math.sin(this.yaw) * horizontal;
     this.position[1] = Math.sin(this.pitch) * this.distance;
     this.position[2] = this.target[2] + Math.cos(this.yaw) * horizontal;
-    mat4.perspectiveZO(this.projection, Math.PI / 4.1, this.viewportWidth / this.viewportHeight, 2, 40_000);
+    mat4.perspectiveZO(
+      this.projection,
+      Math.PI / 4.1,
+      this.viewportWidth / this.viewportHeight,
+      2,
+      40_000,
+    );
     mat4.lookAt(this.view, this.position, this.target, UP);
     mat4.multiply(this.viewProjection, this.projection, this.view);
     mat4.invert(this.inverseViewProjection, this.viewProjection);
@@ -179,7 +209,12 @@ export class StrategyCamera {
   private refreshCanvasRect = (): void => {
     const rect = this.canvas?.getBoundingClientRect();
     this.canvasRect = rect
-      ? { left: rect.left, top: rect.top, width: Math.max(1, rect.width), height: Math.max(1, rect.height) }
+      ? {
+          left: rect.left,
+          top: rect.top,
+          width: Math.max(1, rect.width),
+          height: Math.max(1, rect.height),
+        }
       : { left: 0, top: 0, width: this.viewportWidth, height: this.viewportHeight };
   };
 
@@ -220,12 +255,22 @@ export class StrategyCamera {
     this.target[0] = this.wrapX
       ? ((this.target[0] % this.worldWidth) + this.worldWidth) % this.worldWidth
       : clamp(this.target[0], -250, this.worldWidth + 250);
-    this.target[2] = clamp(this.target[2], this.wrapX ? -160 : -250, this.worldHeight + (this.wrapX ? 160 : 250));
+    this.target[2] = clamp(
+      this.target[2],
+      this.wrapX ? -160 : -250,
+      this.worldHeight + (this.wrapX ? 160 : 250),
+    );
   }
 
   private onPointerDown = (event: PointerEvent): void => {
     // Source drags are intercepted by the order controller before camera input.
-    if (event.pointerType !== 'touch' && event.button !== 0 && event.button !== 1 && event.button !== 2) return;
+    if (
+      event.pointerType !== 'touch' &&
+      event.button !== 0 &&
+      event.button !== 1 &&
+      event.button !== 2
+    )
+      return;
     if (event.pointerType === 'touch') {
       event.preventDefault();
       this.activeTouches.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -334,8 +379,10 @@ export class StrategyCamera {
     if (trackpad) {
       // Two-finger scroll pans the map (map-app convention); pinch or +/- zoom.
       this.panScreenDrag(
-        event.clientX, event.clientY,
-        event.clientX - event.deltaX, event.clientY - event.deltaY,
+        event.clientX,
+        event.clientY,
+        event.clientX - event.deltaX,
+        event.clientY - event.deltaY,
       );
       return;
     }
@@ -377,8 +424,13 @@ export class StrategyCamera {
     // Never let WASD/arrow pan fire while the player is typing (diplomacy
     // message body, roster filter, any future text field).
     const target = event.target as HTMLElement | null;
-    if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement
-      || target instanceof HTMLTextAreaElement || target?.isContentEditable) return;
+    if (
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLSelectElement ||
+      target instanceof HTMLTextAreaElement ||
+      target?.isContentEditable
+    )
+      return;
     this.keys.add(event.code);
   };
 
