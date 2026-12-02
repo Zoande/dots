@@ -22,7 +22,7 @@ test('emission conserves each troop and uses equal row assembly intervals',()=>{
 test('swept collisions detect tunneling and ignore friendly spheres',()=>{
  function sweep(id:number,owner:number,from:Point,to:Point){return {troop:{id},army:{owner},from,to,start:0} as Sweep}
  const a=sweep(1,1,[0,0],[12,0]),b=sweep(2,2,[12,0],[0,0]);
- assert(contact(a,b)<.5);assert.equal(clashes([a,b]).length,1);b.army.owner=1;assert.equal(clashes([a,b]).length,0);
+ assert(contact(a,b)<.5);assert.equal(contact(a,{...b,fromHeight:4,toHeight:4}),Infinity);assert.equal(clashes([a,b]).length,1);b.army.owner=1;assert.equal(clashes([a,b]).length,0);
 });
 test('center attack and continuation draw only the surviving arrivals',()=>{
  const g=setup(),origin=atlas.provinces.get(1)!.center;

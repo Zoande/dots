@@ -70,6 +70,7 @@ for(let i=0;i<cells.length;i++){
  const ridge=1-Math.abs(Math.sin(x*.047+y*.032+1.6*Math.sin(y*.021)));
  heights[i]=Math.round(Math.min(64,height*(.64+.44*ridge+.14*Math.sin(x*.09-y*.058)))*3);
 }
+for(const p of provinces)if(geo.at(p.center)!==p.id)throw Error('Province center outside '+p.name);
 for(const c of playable(world)){
  const p=byId.get(c.capital);
  if(!p||geo.at(p.center)!==p.id)throw Error('Invalid capital '+c.name);

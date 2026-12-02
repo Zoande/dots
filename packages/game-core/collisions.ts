@@ -1,13 +1,15 @@
 import {RULES,enemies,type Army,type Troop} from './model';
 import {mix,type Point} from '../world/types';
-export interface Sweep {troop:Troop;army:Army;from:Point;to:Point;start:number}
+export interface Sweep {troop:Troop;army:Army;from:Point;to:Point;start:number;fromHeight?:number;toHeight?:number}
 export function contact(a:Sweep,b:Sweep){
  const start=Math.max(a.start,b.start);
  const at=(s:Sweep)=>mix(s.from,s.to,s.start===1?0:(start-s.start)/(1-s.start));
  const pa=at(a),pb=at(b),x=pa[0]-pb[0],y=pa[1]-pb[1];
  const vx=a.to[0]-b.to[0]-x,vy=a.to[1]-b.to[1]-y;
- const c=x*x+y*y-(RULES.radius*2)**2;if(c<=0)return start;
- const v=vx*vx+vy*vy,d=x*vx+y*vy,disc=d*d-v*c;
+ const altitude=(s:Sweep)=>s.start===1?(s.toHeight??0):(s.fromHeight??0)+((s.toHeight??0)-(s.fromHeight??0))*(start-s.start)/(1-s.start);
+ const z=altitude(a)-altitude(b),vz=(a.toHeight??0)-(b.toHeight??0)-z;
+ const c=x*x+y*y+z*z-(RULES.radius*2)**2;if(c<=0)return start;
+ const v=vx*vx+vy*vy+vz*vz,d=x*vx+y*vy+z*vz,disc=d*d-v*c;
  if(v===0||disc<0)return Infinity;
  const t=(-d-Math.sqrt(disc))/v;
  return t>=0&&t<=1?start+t*(1-start):Infinity;

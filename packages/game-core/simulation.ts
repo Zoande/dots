@@ -18,7 +18,7 @@ export class Simulation {
      const from=t.p;
      const pose=march(army.tracks[t.track],t,g.time,army.objective===null?t.row*RULES.spacing:0);
      t.p=pose.p;t.status=pose.done?'holding':'moving';
-     sweeps.push({army,troop:t,from,to:t.p,start:Math.max(0,(t.born-start)/RULES.tickMs)});
+     sweeps.push({army,troop:t,from,to:t.p,fromHeight:atlas.height(from),toHeight:atlas.height(t.p),start:Math.max(0,(t.born-start)/RULES.tickMs)});
    }
    type Encounter={time:number;a:Sweep;b?:Sweep;center?:number};
    const encounters:Encounter[]=clashes(sweeps);

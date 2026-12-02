@@ -35,3 +35,16 @@ test('a stale process cannot overwrite a newer checkpoint',()=>{
    assert.equal(first.load(atlas.id)!.game.seats[0].account,'first');
  }finally{first.close();second.close();rmSync(dir,{recursive:true,force:true})}
 });
+test('parked hostile troops accrue the same losses during fast recovery as individual ticks',()=>{
+ const store=new WorldStore(':memory:'),r=new Runtime(atlas,store,0,1);
+ claim(atlas,r.game,'A',1);claim(atlas,r.game,'B',2);
+ const p=atlas.provinces.get(1)!.center;
+ issue(r.sim.nav,r.game,1,{source:{kind:'province',id:1},target:[p[0]+16,p[1]],percent:10,queue:false});
+ for(let i=0;i<1000;i++)r.sim.tick();
+ assert(r.game.armies[0].troops.every(t=>t.status==='holding'));
+ r.game.garrisons[1].owner=2;
+ const other=new WorldStore(':memory:');other.save(structuredClone(r.checkpoint));const slow=new Runtime(atlas,other,0,1);
+ for(let i=0;i<360;i++)slow.sim.tick();
+ while(!r.advance(360000,1000).complete){}
+ assert.deepEqual(r.game,slow.game);other.close();store.close();
+});
