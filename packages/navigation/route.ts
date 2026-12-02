@@ -6,7 +6,8 @@ export function travelCost(atlas:Atlas,a:Point,b:Point){
   let cost=0,previous=atlas.height(a);
   for(let i=1;i<=steps;i++){
     const p=mix(a,b,i/steps),h=atlas.height(p);
-    cost+=length/steps*(1+0.55*Math.min(1,h/22))+Math.max(0,h-previous)*2;
+    const mountain=atlas.provinces.get(atlas.at(p))?.terrain==='mountain';
+    cost+=length/steps*(1+(mountain?.2:0)+0.55*Math.min(1,h/22))+Math.max(0,h-previous)*2;
     previous=h;
   }
   return cost;
