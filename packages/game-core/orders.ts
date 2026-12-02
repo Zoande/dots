@@ -1,4 +1,4 @@
-import {Navigator} from '../navigation/route';
+import {Navigator,SPEED} from '../navigation/route';
 import {distance,type Point} from '../world/types';
 import {RULES,sendCount,type Game,type Army,type Order,type Troop} from './model';
 import {columns,makeTrack,widthFor} from './formation';
@@ -26,16 +26,16 @@ export function issue(nav:Navigator,g:Game,owner:number,order:Order){
  for(let i=0;i<count;i++){
    const col=i%width,row=Math.floor(i/width),rowSize=Math.min(width,count-row*width);
    const previous=candidates?.[i];
-   const start=g.time+row*Math.max(RULES.rowMs,RULES.spacing/.049*1000);
-   let born=start+RULES.rowMs*col/rowSize,release=start+RULES.rowMs,track=col;
+   const start=g.time+row*Math.max(RULES.rowMs,RULES.spacing/SPEED*1000);
+   let born=start+RULES.rowMs*col/rowSize,release=start+RULES.rowMs,join:Troop['join'];
    if(previous){
      // Moving detachments keep their identities and physical origin. The first
      // join is marched normally; only a garrison uses accelerated assembly.
      const column=tracks[col],link=nav.route(previous.p,column.points[1],blocked);
-     track=tracks.length;tracks.push(makeTrack(atlas,[previous.p,...link,...column.points.slice(2)]));
-     born=previous.status==='pending'?Math.max(previous.born,g.time):g.time;release=born;
+     join=makeTrack(atlas,link);
+     born=previous.status==='pending'?Math.max(previous.born,g.time):g.time;release=born+join.costs.at(-1)!/SPEED*1000;
    }
-   troops.push({id:previous?.id??g.nextTroop+i,column:col,row,born,release,track,leg:0,progress:0,p:previous?.p??origin,status:born>g.time?'pending':'moving'});
+   troops.push({id:previous?.id??g.nextTroop+i,column:col,row,born,release,track:col,...(join?{join}:{}),p:previous?.p??origin,status:born>g.time?'pending':'moving'});
  }
  const army:Army={id:g.nextArmy,owner,target:end,objective,queue:[],tracks,troops,arrived:0,arrivalGeneration:0,exposure:0};
  if(old){

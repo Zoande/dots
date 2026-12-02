@@ -6,7 +6,7 @@ export interface Seat {account:string;country:number;eliminated:boolean}
 export interface Track {points:Point[];costs:number[]}
 export interface Troop {
   id:number;column:number;row:number;born:number;release:number;
-  track:number;leg:number;progress:number;p:Point;status:'pending'|'moving'|'holding';
+  track:number;join?:Track;p:Point;status:'pending'|'moving'|'holding';
 }
 export interface Army {
   id:number;owner:number;target:Point;objective:number|null;queue:Point[];exposure:number;

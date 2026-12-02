@@ -58,7 +58,7 @@ async function start(){
    el('lobby').hidden=!state.lobby;el('dispatch').hidden=state.lobby||!!r.seats.find(s=>s.country===conn.country)?.eliminated;
    el('identity').hidden=state.lobby;el('layer').textContent=state.lobby?'Historical atlas':'Territory control';
    el('stage').classList.toggle('playing',!state.lobby);
-   if(state.lobby){if(p.type==='baseline'||p.add.length===0&&document.activeElement!==el('filter'))lobby.draw()}
+   if(state.lobby){if(p.type==='baseline'||Object.keys(p.garrisons).length)lobby.draw()}
    else{
      const mine=Object.values(r.garrisons).filter(g=>g.owner===conn.country);
      const units=mine.reduce((sum,g)=>sum+g.count,0)+r.armies.filter(a=>a.owner===conn.country).reduce((sum,a)=>sum+a.troops.length,0);

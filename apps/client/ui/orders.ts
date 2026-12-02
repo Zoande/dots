@@ -17,7 +17,7 @@ export class Orders {
    input.addEventListener('pointerup',this.up);input.addEventListener('pointercancel',()=>this.reset());
    this.worker.onmessage=({data})=>{
      if(data.seq!==this.seq||!this.drag)return;
-     this.view.state.path=data.path??[];this.preview(data.error??(this.drag.count+' troops · '+duration(data.seconds)+' travel'));
+     this.view.state.path=data.path??[];this.preview(data.error??((this.drag.queue?'Queue waypoint':this.drag.count+' troops')+' · '+duration(data.seconds)+' travel'));
    };
    const slider=el<HTMLInputElement>('percent');slider.oninput=()=>{el('percentage').textContent=slider.value+'%'};
  }
@@ -40,7 +40,7 @@ export class Orders {
      if(d<nearest){nearest=d;source={kind:'army',id:army.id};count=army.troops.length;start=t.p}
    }
    if(!source&&center&&world.garrisons[id]?.owner===conn.country&&world.garrisons[id].count>0){source={kind:'province',id};count=world.garrisons[id].count}
-   if(e.shiftKey&&last){source={kind:'army',id:last.id};count=last.troops.length;start=last.queue.at(-1)??last.target}
+   if(e.shiftKey&&last&&source?.kind!=='army'){source={kind:'army',id:last.id};count=last.troops.length;start=last.queue.at(-1)??last.target}
    if(!source)return;
    e.stopImmediatePropagation();e.preventDefault();inputCapture(this.view.input,e.pointerId);
    this.drag={pointer:e.pointerId,source,start,target:p,x:e.clientX,y:e.clientY,count:sendCount(count,+el<HTMLInputElement>('percent').value),queue:e.shiftKey};

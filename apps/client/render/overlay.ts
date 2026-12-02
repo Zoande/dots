@@ -1,6 +1,13 @@
 import type {Frame} from './scene';
-import {project} from './scene';
+import {project,countryColor} from './scene';
 import {playable,type Point} from '../../../packages/world/types';
+let hatch:CanvasPattern|null=null;
+function reservationPattern(c:CanvasRenderingContext2D){
+ if(hatch)return hatch;
+ const tile=document.createElement('canvas');tile.width=tile.height=9;const pen=tile.getContext('2d')!;
+ pen.strokeStyle='#64563833';pen.lineWidth=1;pen.beginPath();pen.moveTo(-2,2);pen.lineTo(2,-2);pen.moveTo(0,9);pen.lineTo(9,0);pen.moveTo(7,11);pen.lineTo(11,7);pen.stroke();
+ return hatch=c.createPattern(tile,'repeat');
+}
 export function chart(c:CanvasRenderingContext2D,f:Frame){
  const {world}=f.atlas,zoom=f.height/f.camera.distance;
  const line=(points:Point[],raised=true)=>{
@@ -12,6 +19,12 @@ export function chart(c:CanvasRenderingContext2D,f:Frame){
  for(let i=0;i<world.height;i+=220)line([[0,i],[world.width,i]],false);
  c.strokeStyle=f.day>.4?'rgba(234,244,226,.27)':'rgba(156,188,190,.18)';c.lineWidth=.8;
  for(const coast of world.marine)line(coast,false);
+ if(!f.state.lobby){
+   c.fillStyle=reservationPattern(c)??'transparent';
+   for(const id of f.state.reserved)for(const ring of f.atlas.provinces.get(id)!.rings){
+     c.beginPath();ring.forEach((v,i)=>{const q=project(f,v,f.atlas.height(v));i?c.lineTo(...q):c.moveTo(...q)});c.closePath();c.fill();
+   }
+ }
  for(const b of world.borders){
    const owner=(id:number)=>f.state.lobby?f.atlas.provinces.get(id)!.historical:f.state.owners[id]??0;
    const coast=b.b===null,different=coast||owner(b.a)!==owner(b.b!);
@@ -39,7 +52,7 @@ export function chart(c:CanvasRenderingContext2D,f:Frame){
    const [x,y]=project(f,p.center,f.atlas.height(p.center)+.5);if(x<0||x>f.width||y<0||y>f.height)continue;
    if(sel){c.beginPath();c.arc(x,y,13,0,Math.PI*2);c.strokeStyle='#f9ebce';c.lineWidth=2;c.stroke();c.beginPath();c.arc(x,y,15,0,Math.PI*2);c.strokeStyle='#393d36';c.lineWidth=1;c.stroke()}
    c.beginPath();c.arc(x,y,sel?5:cap?3.7:2.4,0,2*Math.PI);
-   c.fillStyle=f.state.reserved.has(p.id)&&!f.state.lobby?'#997745':'#39443d';c.fill();c.strokeStyle='#f5ecd7';c.lineWidth=1.2;c.stroke();
+   c.fillStyle=f.state.owners[p.id]&&!f.state.lobby?countryColor(f.state.owners[p.id]):f.state.reserved.has(p.id)&&!f.state.lobby?'#997745':'#39443d';c.fill();c.strokeStyle='#f5ecd7';c.lineWidth=1.2;c.stroke();
    if(f.state.lobby||zoom>.6||sel){
      const label=f.state.lobby?p.name:String(f.state.counts[p.id]??0);
      if(!sel&&labels.some(l=>Math.abs(l.x-x)<48&&Math.abs(l.y-y)<17))continue;

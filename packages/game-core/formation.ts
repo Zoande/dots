@@ -53,13 +53,19 @@ export function columns(nav:Navigator,path:Point[],width:number,blocked:Readonly
    track.costs=track.costs.map((cost,i)=>cost+delay[i]);return track;
  });
 }
-export function march(track:Track,t:Troop,now:number,stopBefore:number):{p:Point;done:boolean}{
- if(now<t.born)return {p:track.points[0],done:false};
- if(now<t.release)return {p:mix(track.points[0],track.points[1],(now-t.born)/Math.max(1,t.release-t.born)),done:false};
- const end=Math.max(track.costs[1],track.costs.at(-1)!-stopBefore);
- const cost=Math.min(end,track.costs[1]+(now-t.release)*SPEED/1000);
- let lo=1,hi=track.costs.length-1;
+function position(track:Track,cost:number,first=1):Point{
+ let lo=first,hi=track.costs.length-1;
  while(lo<hi){const m=(lo+hi)>>1;if(track.costs[m]<cost)lo=m+1;else hi=m}
  const base=track.costs[lo-1],den=track.costs[lo]-base;
- return {p:mix(track.points[lo-1],track.points[lo],den?(cost-base)/den:1),done:cost>=end};
+ return mix(track.points[lo-1],track.points[lo],den?Math.min(1,(cost-base)/den):1);
+}
+export function march(track:Track,t:Troop,now:number,stopBefore:number):{p:Point;done:boolean}{
+ if(now<t.born)return {p:t.join?.points[0]??track.points[0],done:false};
+ if(now<t.release){
+   const p=t.join?position(t.join,(now-t.born)*SPEED/1000):mix(track.points[0],track.points[1],(now-t.born)/Math.max(1,t.release-t.born));
+   return {p,done:false};
+ }
+ const end=Math.max(track.costs[1],track.costs.at(-1)!-stopBefore);
+ const cost=Math.min(end,track.costs[1]+(now-t.release)*SPEED/1000);
+ return {p:position(track,cost),done:cost>=end};
 }
