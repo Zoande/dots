@@ -11,7 +11,8 @@
     "dev": "npm run build && npm start",
     "qa:browser": "npm run build && tsx scripts/qa/browser.ts",
     "qa:scenario": "tsx scripts/qa/scenario.ts",
-    "qa:multiplayer": "tsx scripts/qa/multiplayer.ts"
+    "qa:multiplayer": "tsx scripts/qa/multiplayer.ts",
+    "qa:field": "tsx scripts/qa/field.ts"
   },
   "repository": {
     "type": "git",

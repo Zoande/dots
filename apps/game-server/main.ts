@@ -22,6 +22,6 @@ const server=createServer((req,res)=>{
  files(req,res);
 });
 const stop=gateway(server,runtime,ticketSecret());
-server.listen(port,'0.0.0.0',()=>console.log('Dots is listening on port '+port));
+server.listen(port,process.env.HOST??'0.0.0.0',()=>console.log('Dots is listening on port '+port));
 function close(){stop();server.close();store.save(runtime.checkpoint);store.close();process.exit(0)}
 process.once('SIGTERM',close);process.once('SIGINT',close);
