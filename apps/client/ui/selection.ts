@@ -80,7 +80,12 @@ export function selection(view: MapView, conn: Connection, lobby: Lobby, orders:
       (view.state.reserved.has(p.id)
         ? 'Reserved starting territory'
         : g.owner
-          ? (p.terrain === 'city' ? '2 troops / hour' : '1 troop / hour') +
+          ? (p.terrain === 'city'
+              ? 2 * RULES.productionMultiplier
+              : RULES.productionMultiplier) +
+            ' troops / hour (' +
+            RULES.productionMultiplier +
+            '×)' +
             (g.next
               ? ' · Next in ' + duration(Math.max(0, (g.next - conn.now) / 1000))
               : ' · Production paused')

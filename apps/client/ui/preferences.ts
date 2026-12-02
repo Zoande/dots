@@ -20,11 +20,17 @@ export function preferences(
         icon('settings-2') +
         ' Preferences</span><h2>Map settings</h2><label>Renderer<select id="renderer"><option value="auto">Automatic · WebGPU preferred</option><option value="canvas">Canvas 2D</option></select></label><p class="intro" id="renderer-info"></p><p class="intro">World timezone · ' +
         view.zone +
-        '</p>' +
+        '</p><label>Day/night cycle<select id="cycle"><option value="artificial">Artificial, 5 minute day and 3 minute night</option><option value="real">Real, world timezone</option></select></label>' +
         (lobby.username ? '<button class="secondary" id="logout">Sign out</button>' : ''),
     );
     el<HTMLSelectElement>('renderer').value = renderChoice() ? 'canvas' : 'auto';
     el('renderer-info').textContent = 'Active renderer · ' + view.mode;
+    const cycle = el<HTMLSelectElement>('cycle');
+    cycle.value = view.cycleMode;
+    cycle.onchange = () => {
+      view.setCycleMode(cycle.value as 'real' | 'artificial');
+      localStorage.setItem('dots-cycle-mode', cycle.value);
+    };
     el<HTMLSelectElement>('renderer').onchange = async (e) => {
       const value = (e.target as HTMLSelectElement).value;
       localStorage.setItem('dots-renderer', value);
@@ -38,4 +44,6 @@ export function preferences(
         location.reload();
       };
   };
+  const savedCycle = localStorage.getItem('dots-cycle-mode');
+  if (savedCycle === 'real' || savedCycle === 'artificial') view.setCycleMode(savedCycle);
 }

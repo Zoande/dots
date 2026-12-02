@@ -14,7 +14,7 @@ import { MapView } from './render/map';
 import { countryColor } from './render/scene';
 import { Connection, api } from './connection';
 import { el, shell, notice, message } from './ui/shell';
-import { Lobby, flag } from './ui/lobby';
+import { Lobby } from './ui/lobby';
 import { Orders } from './ui/orders';
 shell();
 async function start() {
@@ -36,10 +36,7 @@ async function start() {
     if (country !== undefined && conn.country === null) await conn.send({ type: 'claim', country });
   });
   const orders = new Orders(view, conn);
-  const countryName = (id: number) =>
-    atlas.world.countries.find((c) => c.id === id)?.name ?? 'Neutral';
-  let previousCountry: number | null = null,
-    clockOffset = 0;
+  let previousCountry: number | null = null;
   const selectionPanel = selection(view, conn, lobby, orders);
   function home() {
     if (conn.country) {
@@ -47,12 +44,8 @@ async function start() {
       view.focus(atlas.provinces.get(c.capital)!.center, 680);
     } else view.overview();
   }
-  conn.onStatus = (s) => {
-    el('status').textContent = s;
-  };
   conn.onChange = (p) => {
     const r = conn.state!;
-    clockOffset = p.epoch - Date.now();
     view.sync(p.epoch, conn.zone);
     const state = view.state;
     state.lobby = conn.country === null;
@@ -70,31 +63,10 @@ async function start() {
     el('lobby').hidden = !state.lobby;
     el('dispatch').hidden =
       state.lobby || !!r.seats.find((s) => s.country === conn.country)?.eliminated;
-    el('identity').hidden = state.lobby;
-    el('layer').textContent = state.lobby ? 'Historical atlas' : 'Territory control';
     el('stage').classList.toggle('playing', !state.lobby);
     if (state.lobby) {
       if (p.type === 'baseline' || Object.keys(p.garrisons).length) lobby.draw();
     } else {
-      const mine = Object.values(r.garrisons).filter((g) => g.owner === conn.country);
-      const units =
-        mine.reduce((sum, g) => sum + g.count, 0) +
-        r.armies
-          .filter((a) => a.owner === conn.country)
-          .reduce((sum, a) => sum + a.troops.length, 0);
-      el('identity').innerHTML =
-        flag(conn.country!) +
-        '<span><b>' +
-        countryName(conn.country!) +
-        '</b><small>' +
-        (r.seats.find((s) => s.country === conn.country)?.eliminated
-          ? 'Spectating'
-          : mine.length +
-            (mine.length === 1 ? ' province' : ' provinces') +
-            ' · ' +
-            units +
-            (units === 1 ? ' troop' : ' troops')) +
-        '</small></span>';
       if (previousCountry !== conn.country) {
         home();
         state.selected = null;
@@ -144,8 +116,6 @@ async function start() {
     lobby.claimed = w.seats;
     lobby.draw();
     view.sync(w.epoch, w.zone);
-    clockOffset = w.epoch - Date.now();
-    el('status').textContent = 'World live';
   }
   await getLobby();
   const account = await api<{ username: string | null }>('session');
@@ -153,25 +123,11 @@ async function start() {
   if (account.username) await conn.connect();
   lobby.draw();
   setInterval(() => {
-    if (!conn.online && !lobby.username)
-      getLobby().catch(() => {
-        el('status').textContent = 'Offline';
-      });
+    if (!conn.online && !lobby.username) getLobby().catch(() => {});
   }, 15000);
-  function clock() {
-    el('clock').textContent = new Intl.DateTimeFormat('en-GB', {
-      timeZone: view.zone,
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZoneName: 'short',
-    }).format(Date.now() + clockOffset);
-  }
-  clock();
-  setInterval(clock, 1000);
 }
 window.addEventListener('unhandledrejection', (e) => notice(message(e.reason)));
 start().catch((e) => {
-  el('status').textContent = 'Offline';
   notice(message(e));
   el('enter').textContent = 'World unavailable';
 });

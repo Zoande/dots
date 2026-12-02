@@ -81,6 +81,24 @@ export function daylight(epoch: number, timeZone: string) {
   const sun = Math.max(0, Math.min(1, 0.5 + 1.5 * Math.cos(((h - 12) * Math.PI) / 12)));
   return sun * sun * (3 - 2 * sun);
 }
+/** Five minutes of day followed by three minutes of night, aligned to the world clock. */
+export function artificialDaylight(epoch: number) {
+  const dayMs = 5 * 60_000,
+    nightMs = 3 * 60_000,
+    fadeMs = 20_000,
+    phase = ((epoch % (dayMs + nightMs)) + dayMs + nightMs) % (dayMs + nightMs);
+  if (phase < fadeMs) {
+    const t = phase / fadeMs;
+    return t * t * (3 - 2 * t);
+  }
+  if (phase < dayMs - fadeMs) return 1;
+  if (phase < dayMs) {
+    const t = (phase - (dayMs - fadeMs)) / fadeMs,
+      smooth = t * t * (3 - 2 * t);
+    return 1 - smooth;
+  }
+  return 0;
+}
 export function project(f: Frame, p: Point, height = 0): Point {
   const m = f.camera.viewProjection,
     x = p[0],

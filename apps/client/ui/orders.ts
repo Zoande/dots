@@ -18,8 +18,10 @@ interface Drag {
   x: number;
   y: number;
   count: number;
+  percent: number;
   queue: boolean;
   pointer: number;
+  clickArmy?: number;
 }
 export class Orders {
   private worker = new Worker(new URL('../route-worker.ts', import.meta.url), { type: 'module' });
@@ -74,45 +76,66 @@ export class Orders {
     const { p, id, center } = this.target(e),
       conn = this.conn,
       world = conn.state;
-    this.onPick?.(id);
-    if (this.view.state.lobby || !world || !conn.country || !conn.online) return;
+    if (this.view.state.lobby || !world || !conn.country || !conn.online) {
+      this.onPick?.(id);
+      return;
+    }
     let source: Source | undefined,
       count = 0,
       start = p;
     const last = world.armies.find((a) => a.id === this.lastArmy);
     const radius = Math.max(3, (10 * this.view.camera.distance) / this.view.input.clientHeight);
-    let nearest = radius;
+    let nearest = radius,
+      clickArmy: number | undefined;
+    let armyStart = p;
+    let armyCount = 0;
     for (const army of world.armies.filter((a) => a.owner === conn.country))
       for (const t of army.troops) {
         if (t.born > conn.now) continue;
         const d = distance(t.p, p);
         if (d < nearest) {
           nearest = d;
-          source = { kind: 'army', id: army.id };
-          count = army.troops.length;
-          start = t.p;
+          clickArmy = army.id;
+          armyCount = army.troops.length;
+          armyStart = t.p;
         }
       }
-    if (
-      !source &&
-      center &&
-      world.garrisons[id]?.owner === conn.country &&
-      world.garrisons[id].count > 0
-    ) {
+    const garrison =
+      center && world.garrisons[id]?.owner === conn.country && world.garrisons[id].count > 0;
+    if (garrison) {
       source = { kind: 'province', id };
       count = world.garrisons[id].count;
+    } else if (clickArmy !== undefined) {
+      source = { kind: 'army', id: clickArmy };
+      count = armyCount;
+      start = armyStart;
     }
     if (e.shiftKey && last && source?.kind !== 'army') {
       source = { kind: 'army', id: last.id };
       count = last.troops.length;
       start = last.queue.at(-1) ?? last.target;
     }
-    if (!source) return;
+    let percent = source?.kind === 'army' ? 100 : +el<HTMLInputElement>('percent').value;
+    if (source?.kind === 'province' && percent === 0) {
+      if (clickArmy !== undefined) {
+        source = { kind: 'army', id: clickArmy };
+        count = armyCount;
+        start = armyStart;
+        percent = 100;
+      } else {
+        this.onPick?.(id);
+        return;
+      }
+    }
+    if (!source) {
+      this.onPick?.(id);
+      return;
+    }
     if (source.kind === 'army') {
       const selected = world.armies.find((a) => a.id === source!.id)!;
       this.onArmy?.(selected.id);
       if (e.shiftKey) start = selected.queue.at(-1) ?? selected.target;
-    }
+    } else this.onPick?.(id);
     e.stopImmediatePropagation();
     e.preventDefault();
     inputCapture(this.view.input, e.pointerId);
@@ -123,8 +146,10 @@ export class Orders {
       target: p,
       x: e.clientX,
       y: e.clientY,
-      count: sendCount(count, +el<HTMLInputElement>('percent').value),
+      count: sendCount(count, percent),
+      percent,
       queue: e.shiftKey,
+      clickArmy,
     };
     this.move(e);
   };
@@ -135,7 +160,6 @@ export class Orders {
   }
   private move = (e: PointerEvent) => {
     const { p } = this.target(e);
-    el('coords').textContent = Math.round(p[0]) + ' E  /  ' + Math.round(p[1]) + ' S';
     const d = this.drag;
     if (!d || e.pointerId !== d.pointer) return;
     d.target = p;
@@ -175,14 +199,17 @@ export class Orders {
     if (!d || e.pointerId !== d.pointer) return;
     const target = this.target(e).p;
     this.reset();
-    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4 && !e.shiftKey) return;
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4 && !e.shiftKey) {
+      if (d.source.kind === 'province' && d.clickArmy !== undefined) this.onArmy?.(d.clickArmy);
+      return;
+    }
     void this.conn
       .send({
         type: 'order',
         order: {
           source: d.source,
           target,
-          percent: +el<HTMLInputElement>('percent').value,
+          percent: d.percent,
           queue: e.shiftKey,
         },
       })

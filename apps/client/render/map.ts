@@ -4,7 +4,7 @@ import { StrategyCamera } from './camera';
 import { CanvasMap } from './canvas';
 import { makeGPU } from './gpu';
 import { chart, activity } from './overlay';
-import { daylight, type MapState, type Surface, type Frame } from './scene';
+import { artificialDaylight, daylight, type MapState, type Surface, type Frame } from './scene';
 export class MapView {
   camera = new StrategyCamera();
   state: MapState = {
@@ -42,6 +42,7 @@ export class MapView {
   private epochOffset = 0;
   zone = 'UTC';
   mode = 'Canvas 2D';
+  cycleMode: 'real' | 'artificial' = 'artificial';
   onFrame?: () => void;
   constructor(
     readonly atlas: Atlas,
@@ -93,6 +94,11 @@ export class MapView {
   }
   dirty() {
     this.revision++;
+  }
+  setCycleMode(mode: 'real' | 'artificial') {
+    this.cycleMode = mode;
+    this.sample = -Infinity;
+    this.dirty();
   }
   async renderer(forceCanvas: boolean) {
     const request = ++this.renderRequest;
@@ -158,7 +164,12 @@ export class MapView {
     this.last = now;
     this.onFrame?.();
     if (now - this.sample > 1000) {
-      this.day = Math.round(daylight(Date.now() + this.epochOffset, this.zone) * 255) / 255;
+      const epoch = Date.now() + this.epochOffset,
+        value =
+          this.cycleMode === 'artificial'
+            ? artificialDaylight(epoch)
+            : daylight(epoch, this.zone);
+      this.day = Math.round(value * 255) / 255;
       this.sample = now;
     }
     const f: Frame = {

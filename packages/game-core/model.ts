@@ -3,6 +3,7 @@ export const RULES = {
   tickMs: 1000,
   cityMs: 1_800_000,
   landMs: 3_600_000,
+  productionMultiplier: 100,
   productionCap: 100,
   initialTroops: 50,
   rowMs: 12_000,

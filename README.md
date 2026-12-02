@@ -29,7 +29,7 @@ For a long-running installation, build once with `npm run build` and launch both
 | Zoom | Use the wheel, pinch, on-screen controls, or the plus and minus keys. |
 | Orbit and tilt | Right-drag. Click the north indicator to restore orientation. |
 
-Neutral garrisons defend their centers. Hatched territory protects available starting seats. Cities produce two troops per hour, other owned provinces produce one, and mountain garrisons gain 50% defense. Production pauses at 100 stationary troops. Reinforcements can take a garrison above 100. The world continues while commanders are offline.
+Neutral garrisons defend their centers. Hatched territory protects available starting seats. Cities produce two troops per hour and other owned provinces one at the normal rate; this local campaign is configured for 100× production and 50× troop movement. Map Settings can use real lighting or an artificial cycle with a five-minute day and three-minute night. Mountain garrisons gain 50% defense. Production pauses at 100 stationary troops. Reinforcements can take a garrison above 100. The world continues while commanders are offline.
 
 ## Try a large battle
 

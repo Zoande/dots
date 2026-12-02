@@ -27,7 +27,7 @@ An available capital reserves itself and every land or crossing neighbor. Reserv
 | Hostile exposure | One army casualty per accumulated 60 seconds with at least one exposed troop |
 | Queued destinations | Up to 32 per army |
 
-The geometry scale gives a clear-land Paris–Berlin journey of about four hours. Capital reservations, route shape and elevation affect actual orders. The shared rule table lives in `packages/game-core/model.ts`, with movement costs in `packages/navigation/route.ts`.
+The geometry scale gives a clear-land Paris–Berlin journey of about four hours at the original 0.048 map units per second. Capital reservations, route shape and elevation affect actual orders. The shared rule table lives in `packages/game-core/model.ts`, with movement costs in `packages/navigation/route.ts`. This local campaign multiplies production by 100 and movement by 50.
 
 ## Physical movement
 

@@ -2,7 +2,8 @@ import type { Atlas } from '../world/atlas';
 import { playable } from '../world/types';
 import { RULES, type Game, type Garrison } from './model';
 const period = (atlas: Atlas, id: number) =>
-  atlas.provinces.get(id)!.terrain === 'city' ? RULES.cityMs : RULES.landMs;
+  (atlas.provinces.get(id)!.terrain === 'city' ? RULES.cityMs : RULES.landMs) /
+  RULES.productionMultiplier;
 export function seedGame(atlas: Atlas, now: number, seed = 23114): Game {
   const garrisons: Record<number, Garrison> = {};
   for (const p of atlas.world.provinces) {

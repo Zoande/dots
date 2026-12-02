@@ -1,6 +1,7 @@
 import { Atlas } from '../world/atlas';
 import { DIRECTIONS, distance, mix, type Point } from '../world/types';
-export const SPEED = 0.048; // Map units per simulated second.
+export const SPEED_MULTIPLIER = 50;
+export const SPEED = 0.048 * SPEED_MULTIPLIER; // Map units per simulated second.
 export function travelCost(atlas: Atlas, a: Point, b: Point) {
   const length = distance(a, b),
     steps = Math.max(1, Math.ceil(length / 12));
