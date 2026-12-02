@@ -1,6 +1,6 @@
 import { readFileSync,writeFileSync,mkdirSync } from 'node:fs';
 import {createHash} from 'node:crypto';
-import {Geography} from '../../packages/world/geometry';
+import {Geography,inside} from '../../packages/world/geometry';
 import {distance,playable,type Point,type Province,type World,type Crossing} from '../../packages/world/types';
 const source=(file:string)=>JSON.parse(readFileSync('material/europe/'+file+'.json','utf8'));
 const meta=source('metadata/map_metadata');
@@ -23,8 +23,17 @@ function bridge(name:string,from:number,to:number){
   // Source shore vertices on the main land components, extended inland.
   let a=first.center,b=second.center,best=Infinity;
   for(const p of first.rings[0])for(const q of second.rings[0])if(distance(p,q)<best){best=distance(p,q);a=p;b=q}
-  const dx=(b[0]-a[0])/best,dy=(b[1]-a[1])/best;
-  a=[a[0]-dx*9,a[1]-dy*9]; b=[b[0]+dx*9,b[1]+dy*9];
+  const inland=(shore:Point,ring:Point[],other:Point):Point=>{
+    const candidates:Point[]=[];
+    for(let i=0;i<32;i++){
+      const angle=Math.PI*i/16;
+      const p:Point=[shore[0]+9*Math.cos(angle),shore[1]+9*Math.sin(angle)];
+      if(inside(p,ring))candidates.push(p);
+    }
+    return candidates.sort((p,q)=>distance(q,other)-distance(p,other))[0];
+  };
+  const entry=inland(a,first.rings[0],b),exit=inland(b,second.rings[0],a);
+  a=entry;b=exit;const span=distance(a,b),dx=(b[0]-a[0])/span,dy=(b[1]-a[1])/span;
   const corner=(p:Point,side:number):Point=>[p[0]-dy*5*side,p[1]+dx*5*side];
   crossings.push({name,provinces:[from,to],a,b,ring:[corner(a,1),corner(b,1),corner(b,-1),corner(a,-1)]});
   connect(from,to);

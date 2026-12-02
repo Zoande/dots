@@ -1,0 +1,69 @@
+import {Atlas} from '../world/atlas';
+import {distance,mix,type Point} from '../world/types';
+export const SPEED=0.049; // Map units per simulated second.
+export function travelCost(atlas:Atlas,a:Point,b:Point){
+  const length=distance(a,b),steps=Math.max(1,Math.ceil(length/12));
+  let cost=0,previous=atlas.height(a);
+  for(let i=1;i<=steps;i++){
+    const p=mix(a,b,i/steps),h=atlas.height(p);
+    cost+=length/steps*(1+0.55*Math.min(1,h/22))+Math.max(0,h-previous)*2;
+    previous=h;
+  }
+  return cost;
+}
+export function eta(atlas:Atlas,path:Point[]){return path.slice(1).reduce((s,p,i)=>s+travelCost(atlas,path[i],p)/SPEED,0)}
+class Frontier {
+  items:{node:number;rank:number}[]=[];
+  push(node:number,rank:number){
+    const item={node,rank};let i=this.items.length;this.items.push(item);
+    while(i>0){const parent=(i-1)>>1;if(this.items[parent].rank<=rank)break;this.items[i]=this.items[parent];i=parent}this.items[i]=item;
+  }
+  pop(){
+    const root=this.items[0],last=this.items.pop()!;
+    if(this.items.length){let i=0;
+      while(i*2+1<this.items.length){
+        let j=i*2+1;if(j+1<this.items.length&&this.items[j+1].rank<this.items[j].rank)j++;
+        if(this.items[j].rank>=last.rank)break;this.items[i]=this.items[j];i=j;
+      }this.items[i]=last;
+    }return root.node;
+  }
+}
+const offsets=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]];
+export class Navigator {
+  constructor(readonly atlas:Atlas){}
+  route(start:Point,end:Point,blocked:ReadonlySet<number>):Point[]{
+    const a=this.atlas,w=a.world;
+    for(const p of [start,end]){
+      if(a.at(p)===-1)throw Error('Water is impassable');
+      if(blocked.has(a.at(p)))throw Error('Reserved starting territory');
+    }
+    if(a.clear(start,end,blocked))return [start,end];
+    const attach=(p:Point)=>{
+      const base=a.index(p),nodes:number[]=[];
+      for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+        const n=base+dy*w.cols+dx;
+        if(n>=0 && n<a.grid.length && a.grid[n]!==-1 && !blocked.has(a.grid[n]) && a.clear(p,a.point(n),blocked))nodes.push(n);
+      }return nodes;
+    };
+    const goals=new Set(attach(end)),front=new Frontier(),parents=new Map<number,number>(),costs=new Map<number,number>(),done=new Set<number>();
+    for(const n of attach(start)){costs.set(n,distance(start,a.point(n)));front.push(n,costs.get(n)!+distance(a.point(n),end))}
+    while(goals.size&&front.items.length){
+      const n=front.pop();if(done.has(n))continue;done.add(n);
+      const p=a.point(n);
+      if(goals.has(n)){
+        const path=[end,p];let k=n;
+        while(parents.has(k)){k=parents.get(k)!;path.push(a.point(k))}path.push(start);path.reverse();
+        const smooth=[start];
+        for(let i=1;i<path.length-1;i++)if(!a.clear(smooth[smooth.length-1],path[i+1],blocked))smooth.push(path[i]);
+        smooth.push(end);return smooth;
+      }
+      for(const [dx,dy] of offsets){
+        const j=n+dy*w.cols+dx;
+        if(j<0||j>=a.grid.length||a.grid[j]===-1||blocked.has(a.grid[j])||done.has(j))continue;
+        const q=a.point(j),next=costs.get(n)!+travelCost(a,p,q);
+        if(next>=(costs.get(j)??Infinity)||!a.clear(p,q,blocked))continue;
+        parents.set(j,n);costs.set(j,next);front.push(j,next+distance(q,end));
+      }
+    }throw Error('No land route to this destination');
+  }
+}

@@ -9,7 +9,7 @@ export function inside(p: Point, ring: Point[]) {
 }
 type Edge = {a:Point; b:Point};
 export const WATER=-1, BRIDGE=-2;
-const bucketSize=48;
+const bucketSize=16;
 const key=(x:number,y:number)=>y*2048+x;
 function register<T>(bins:Map<number,T[]>, points:Point[], item:T) {
   const x=points.map(p=>p[0]), y=points.map(p=>p[1]);
@@ -42,9 +42,12 @@ export class Geography {
     const dx=b[0]-a[0], dy=b[1]-a[1], cuts=[0,1];
     const steps=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/(bucketSize/2)));
     const bins=new Set<number>();
-    for(let i=0;i<=steps;i++){
-      const x=Math.floor((a[0]+dx*i/steps)/bucketSize),y=Math.floor((a[1]+dy*i/steps)/bucketSize);
-      for(let j=-1;j<=1;j++) for(let k=-1;k<=1;k++) bins.add(key(x+j,y+k));
+    for(let i=1;i<=steps;i++){
+      const prev=(i-1)/steps,next=i/steps;
+      const x0=Math.floor((a[0]+dx*prev)/bucketSize),x1=Math.floor((a[0]+dx*next)/bucketSize);
+      const y0=Math.floor((a[1]+dy*prev)/bucketSize),y1=Math.floor((a[1]+dy*next)/bucketSize);
+      for(let y=Math.min(y0,y1);y<=Math.max(y0,y1);y++)
+        for(let x=Math.min(x0,x1);x<=Math.max(x0,x1);x++)bins.add(key(x,y));
     }
     const seen=new Set<Edge>();
     for(const bucket of bins) for(const e of this.edges.get(bucket)??[]){
