@@ -13,16 +13,17 @@ export function contact(a:Sweep,b:Sweep){
  return t>=0&&t<=1?start+t*(1-start):Infinity;
 }
 export function clashes(sweeps:Sweep[]){
- const grid=new Map<number,Sweep[]>(),pairs:{a:Sweep;b:Sweep;time:number}[]=[],cell=8,r=RULES.radius;
+ if(!sweeps.some(s=>s.army.owner!==sweeps[0]?.army.owner))return [];
+ const grid=new Map<number,Map<number,Sweep[]>>(),pairs:{a:Sweep;b:Sweep;time:number}[]=[],cell=8,r=RULES.radius;
  for(const s of sweeps){
    const seen=new Set<Sweep>();
    for(let y=Math.floor((Math.min(s.from[1],s.to[1])-r)/cell);y<=Math.floor((Math.max(s.from[1],s.to[1])+r)/cell);y++)
      for(let x=Math.floor((Math.min(s.from[0],s.to[0])-r)/cell);x<=Math.floor((Math.max(s.from[0],s.to[0])+r)/cell);x++){
-       const k=y*2048+x,bucket=grid.get(k)??[];
-       for(const other of bucket){
-         if(!enemies(s.army.owner,other.army.owner)||seen.has(other))continue;
+       const k=y*2048+x,bucket=grid.get(k)??new Map<number,Sweep[]>();
+       for(const [owner,opponents] of bucket)if(enemies(s.army.owner,owner))for(const other of opponents){
+         if(seen.has(other))continue;
          seen.add(other);const time=contact(s,other);if(Number.isFinite(time))pairs.push({a:other,b:s,time});
-       }bucket.push(s);grid.set(k,bucket);
+       }const friends=bucket.get(s.army.owner)??[];friends.push(s);bucket.set(s.army.owner,friends);grid.set(k,bucket);
      }
  }return pairs.sort((p,q)=>p.time-q.time ||p.a.troop.id-q.a.troop.id||p.b.troop.id-q.b.troop.id);
 }

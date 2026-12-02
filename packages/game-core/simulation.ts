@@ -1,13 +1,14 @@
-import {distance,type Point} from '../world/types';
+import {CenterIndex} from './centers';
+import {mix,type Point} from '../world/types';
 import {Navigator} from '../navigation/route';
 import {RULES,enemies,type Game,type Impact,type Army} from './model';
-import {arrive,produce} from './territory';
+import {arrive,produce,refreshTimer} from './territory';
 import {march} from './formation';
 import {clashes,type Sweep} from './collisions';
 import {issue} from './orders';
 export class Simulation {
- readonly nav:Navigator;
- constructor(nav:Navigator,readonly game:Game){this.nav=nav}
+ readonly nav:Navigator;private centers:CenterIndex;
+ constructor(nav:Navigator,readonly game:Game){this.nav=nav;this.centers=new CenterIndex(nav.atlas)}
  tick(){
    const g=this.game,atlas=this.nav.atlas,start=g.time;
    g.time+=RULES.tickMs;produce(atlas,g);
@@ -19,27 +20,29 @@ export class Simulation {
      t.p=pose.p;t.status=pose.done?'holding':'moving';
      sweeps.push({army,troop:t,from,to:t.p,start:Math.max(0,(t.born-start)/RULES.tickMs)});
    }
-   for(const pair of clashes(sweeps)){
-     const {a,b}=pair;
-     if(removed.has(a.troop.id)||removed.has(b.troop.id))continue;
-     removed.add(a.troop.id);removed.add(b.troop.id);
-     events.push({p:a.to,kind:'clash',at:g.time});
+   type Encounter={time:number;a:Sweep;b?:Sweep;center?:number};
+   const encounters:Encounter[]=clashes(sweeps);
+   for(const a of sweeps)for(const hit of this.centers.contacts(a))encounters.push({a,time:hit.time,center:hit.id});
+   encounters.sort((p,q)=>p.time-q.time||p.a.troop.id-q.a.troop.id||(p.b?.troop.id??0)-(q.b?.troop.id??0));
+   for(const hit of encounters){
+     const {a,b}=hit,t=a.troop,army=a.army;if(removed.has(t.id))continue;
+     const impact=mix(a.from,a.to,a.start===1?0:(hit.time-a.start)/(1-a.start));
+     if(b){
+       if(removed.has(b.troop.id))continue;removed.add(t.id);removed.add(b.troop.id);
+       events.push({p:impact,kind:'clash',at:g.time});continue;
+     }
+     const id=hit.center!,fort=g.garrisons[id];
+     if(fort.owner===army.owner&&army.objective!==id)continue;
+     // A headland across a strait cannot attack a nearby center through water.
+     if(atlas.at(impact)!==id)continue;
+     const result=arrive(atlas,g,id,army.owner);removed.add(t.id);
+     if(result!=='loss'&&id===army.objective){
+       if(army.arrivalGeneration!==fort.generation)army.arrived=0;
+       army.arrivalGeneration=fort.generation;army.arrived++;
+     }
+     if(result!=='reinforce')events.push({p:impact,kind:result==='capture'?'capture':'clash',at:g.time});
    }
    const exposed=new Map<Army,{id:number;p:Point}[]>();
-   for(const s of sweeps){
-     const t=s.troop,army=s.army;
-     if(removed.has(t.id))continue;
-     const id=atlas.at(t.p),province=atlas.provinces.get(id);if(!province)continue;
-     const fort=g.garrisons[id];
-     if((fort.owner!==army.owner||army.objective===id) && distance(t.p,province.center)<=RULES.centerRadius){
-       const result=arrive(atlas,g,id,army.owner);removed.add(t.id);
-       if(result!=='loss'&&id===army.objective){
-         if(army.arrivalGeneration!==fort.generation)army.arrived=0;
-         army.arrivalGeneration=fort.generation;army.arrived++;
-       }
-       if(result!=='reinforce')events.push({p:t.p,kind:result==='capture'?'capture':'clash',at:g.time});
-     }
-   }
    // Evaluate exposure after every capture in this step.
    for(const s of sweeps)if(!removed.has(s.troop.id)&&enemies(s.army.owner,g.garrisons[atlas.at(s.to)]?.owner??0)){
      const list=exposed.get(s.army)??[];list.push({id:s.troop.id,p:s.to});exposed.set(s.army,list);
@@ -77,4 +80,3 @@ export class Simulation {
    }
  }
 }
-import {refreshTimer} from './territory';
