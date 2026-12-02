@@ -9,7 +9,9 @@
     "start": "tsx scripts/start.ts",
     "build": "npm run check && vite build",
     "dev": "npm run build && npm start",
-    "qa:browser": "npm run build && tsx scripts/qa/browser.ts"
+    "qa:browser": "npm run build && tsx scripts/qa/browser.ts",
+    "qa:scenario": "tsx scripts/qa/scenario.ts",
+    "qa:multiplayer": "tsx scripts/qa/multiplayer.ts"
   },
   "repository": {
     "type": "git",
