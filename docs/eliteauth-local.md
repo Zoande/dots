@@ -15,10 +15,8 @@ Install public root dependencies with `npm ci`. The frontend-only command
 `npm run build:frontend` can run at this point. It builds the existing Vite
 entry and HTTP client with no private package in the root lockfile.
 
-This migration checkpoint was verified with a privately supplied test archive
-for the proposed `@elitedevs-org/auth@0.1.0`. Registry read-back is pending. A clean public install builds the frontend. Backend builds and
-auth smoke checks require the verified archive in an isolated private
-install. The final registry pin and integrity will be added after release.
+A clean public install builds the frontend. Install and attach the locked
+private package before the combined build or auth and game smoke checks.
 
 Follow the [private backend install guide](private-backend-install.md)
 for the separate npm lock, install, and runtime link.
