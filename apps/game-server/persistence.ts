@@ -1,5 +1,7 @@
-import { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync, type StatementSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
+import { createSqliteTicketReplayStore } from '@elitedevs-org/auth/sqlite';
+import type { GameTicketReplayStore } from '@elitedevs-org/auth/game-ticket';
 import type { Game } from '../../packages/game-core/model';
 import type { Packet } from '../../packages/protocol';
 type Receipt = Extract<Packet, { type: 'ack' }>;
@@ -10,6 +12,8 @@ export interface Checkpoint {
 }
 export class WorldStore {
   private db: DatabaseSync;
+  private readonly replay: GameTicketReplayStore;
+  private readonly legacyTicket: StatementSync;
   private previousDigest: string | null = null;
   constructor(path: string) {
     this.db = new DatabaseSync(path);
@@ -17,6 +21,8 @@ export class WorldStore {
      CREATE TABLE IF NOT EXISTS world(id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL, digest TEXT NOT NULL);
      CREATE TABLE IF NOT EXISTS commands(account TEXT,key TEXT,receipt TEXT NOT NULL,PRIMARY KEY(account,key));
      CREATE TABLE IF NOT EXISTS tickets(nonce TEXT PRIMARY KEY,expires INTEGER NOT NULL);`);
+    this.replay = createSqliteTicketReplayStore(this.db);
+    this.legacyTicket = this.db.prepare('SELECT 1 FROM tickets WHERE nonce=?');
   }
   load(worldId: string): Checkpoint | null {
     const row = this.db.prepare('SELECT body,digest FROM world WHERE id=1').get() as
@@ -64,12 +70,10 @@ export class WorldStore {
       throw e;
     }
   }
-  consume(nonce: string, expires: number) {
-    this.db.prepare('DELETE FROM tickets WHERE expires<=?').run(Date.now());
-    return (
-      this.db.prepare('INSERT OR IGNORE INTO tickets VALUES (?,?)').run(nonce, expires).changes ===
-      1
-    );
+  consume(nonce: string, retainUntil: number, now: number) {
+    // Preserve outstanding receipts from the previous world-store layout.
+    if (this.legacyTicket.get(nonce)) return false;
+    return this.replay.consume(nonce, retainUntil, now);
   }
   close() {
     this.db.close();

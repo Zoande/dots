@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
-import { ticketSecret } from '../apps/server/config';
+import { gameAuthoritySecret, ticketSecret } from '../apps/server/config';
 ticketSecret();
+gameAuthoritySecret();
 const children = ['apps/auth-server/main.ts', 'apps/game-server/main.ts'].map((path) =>
   spawn(process.execPath, ['--import', 'tsx', path], { stdio: 'inherit' }),
 );

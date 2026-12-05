@@ -1,6 +1,11 @@
 # Running a persistent world
 
-Use a persistent disk and one game-server process per world. Run `npm ci` with development dependencies available, then `npm run build`. The start command uses the installed TypeScript runner. Set the working directory to the repository root.
+Use a persistent disk and one game-server process per world. Run `npm ci`
+with development dependencies available, prepare the
+[private backend install](eliteauth-local.md#validate-locally), then run
+`npm run build` from the repository root. The start command uses the installed
+TypeScript runner. For a public browser-only build, use `npm run build:frontend`
+from the public install.
 
 ```sh
 DATA_DIR=/srv/dots/data PUBLIC_ORIGIN=https://dots.example.org npm start

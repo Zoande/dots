@@ -1,13 +1,6 @@
 import { z } from 'zod';
 import type { Army, Garrison, Impact } from '../game-core/model';
 export const PROTOCOL_VERSION = 1;
-export interface GameTicketClaims {
-  audience: 'game-server';
-  account: string;
-  nonce: string;
-  protocolVersion: 1;
-  expiresAt: number;
-}
 const id = z.number().int().nonnegative(),
   point = z.tuple([z.number().finite().min(0).max(5935), z.number().finite().min(0).max(3950)]);
 export const command = z.discriminatedUnion('type', [

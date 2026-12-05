@@ -10,8 +10,11 @@ new Intl.DateTimeFormat('en', { timeZone: zone }).format();
 export const speed = Number(process.env.SIM_SPEED ?? 1);
 if (!Number.isFinite(speed) || speed <= 0 || speed > 86400)
   throw Error('SIM_SPEED must be in (0, 86400]');
-export function ticketSecret() {
-  const key = join(dataDir, 'ticket.key');
+export const ticketSecret = () => localSecret('ticket.key');
+export const gameAuthoritySecret = () => localSecret('game-authority.key');
+
+function localSecret(name: string) {
+  const key = join(dataDir, name);
   try {
     writeFileSync(key, randomBytes(48).toString('base64url'), { flag: 'wx', mode: 0o600 });
   } catch (e) {
