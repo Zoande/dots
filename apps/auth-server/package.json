@@ -1,0 +1,8 @@
+{
+  "name": "@dots/auth-server",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@elitedevs-org/auth": "0.1.0"
+  }
+}

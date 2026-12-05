@@ -102,10 +102,14 @@ export class Connection {
         );
         this.onChange?.(p);
       };
-      s.onclose = () => {
+      s.onclose = (event) => {
         this.clock.freeze();
         this.online = false;
         reject(Error('Game connection interrupted'));
+        if (event.code === 4401) {
+          this.stopped = true;
+          this.onStatus?.('Session ended. Sign in again.');
+        }
         if (!this.stopped) this.retry();
       };
       s.onerror = () => s.close();

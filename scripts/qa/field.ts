@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { diskAtlas } from '../world/load';
 import { WorldStore } from '../../apps/game-server/persistence';
-import { AuthStore } from '../../apps/auth-server/store';
+import { openDotsAuth } from '../../apps/auth-server/auth';
 import { testServer } from './server';
 import { battle } from './battle';
 const { values } = parseArgs({
@@ -29,11 +29,16 @@ if (
 const atlas = await diskAtlas(),
   password = randomBytes(12).toString('base64url');
 const server = await testServer(async (directory) => {
-  const accounts = new AuthStore(join(directory, 'accounts.sqlite'));
-  const blue = await accounts.register('Blue commander', password),
-    red = await accounts.register('Red commander', password);
-  accounts.close();
-  const sim = battle(atlas, count, 23114, [blue.id, red.id]);
+  const { auth, close } = openDotsAuth(directory);
+  let ids: [string, string];
+  try {
+    const blue = await auth.register({ username: 'Blue commander', password });
+    const red = await auth.register({ username: 'Red commander', password });
+    ids = [blue.account.id, red.account.id];
+  } finally {
+    close();
+  }
+  const sim = battle(atlas, count, 23114, ids);
   for (let i = 0; i < seconds; i++) sim.tick();
   const db = new WorldStore(join(directory, 'world.sqlite'));
   db.save({ game: sim.game, wall: Date.now(), speed });

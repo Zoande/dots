@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { diskAtlas } from '../scripts/world/load';
@@ -93,4 +94,26 @@ test('parked hostile troops accrue the same losses during fast recovery as indiv
   assert.deepEqual(r.game, slow.game);
   other.close();
   store.close();
+});
+
+test('old and new ticket receipts survive a world restart across a clock change', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dots-replay-'));
+  const file = join(dir, 'world.sqlite');
+  const legacy = new DatabaseSync(file);
+  legacy.exec('CREATE TABLE tickets(nonce TEXT PRIMARY KEY,expires INTEGER NOT NULL)');
+  legacy.prepare('INSERT INTO tickets VALUES (?,?)').run('legacy', 20_000);
+  legacy.close();
+  let store = new WorldStore(file);
+  try {
+    assert.equal(await store.consume('legacy', 25_000, 19_500), false);
+    assert.equal(await store.consume('fresh', 25_000, 19_500), true);
+    assert.equal(await store.consume('advance', 70_000, 30_000), true);
+    store.close();
+    store = new WorldStore(file);
+    assert.equal(await store.consume('fresh', 25_000, 19_600), false);
+    assert.equal(await store.consume('legacy', 25_000, 19_600), false);
+  } finally {
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

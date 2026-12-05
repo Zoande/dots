@@ -1,16 +1,22 @@
 import { WebSocketServer, WebSocket } from 'ws';
 import type { Server } from 'node:http';
 import { command, type Packet } from '../../packages/protocol';
-import { verifyGameTicket } from '../../packages/protocol/ticket';
+import { watchGameSession, type createGameTickets } from '@elitedevs-org/auth/game-ticket';
+import type { SessionAuthority } from '@elitedevs-org/auth';
 import { claim } from '../../packages/game-core/territory';
 import { issue } from '../../packages/game-core/orders';
 import type { Impact } from '../../packages/game-core/model';
-import { RateLimiter } from '../auth-server/rate-limit';
+import { RateLimiter } from './rate-limit';
 import { originOK } from '../server/http';
 import { zone } from '../server/config';
 import type { Runtime } from './runtime';
 import { Publisher, snapshot } from './publisher';
-export function gateway(server: Server, runtime: Runtime, secret: string) {
+export function gateway(
+  server: Server,
+  runtime: Runtime,
+  tickets: ReturnType<typeof createGameTickets>,
+  isSessionActive: (reference: SessionAuthority) => boolean | Promise<boolean>,
+) {
   const ws = new WebSocketServer({ noServer: true, maxPayload: 8192 });
   const pub = new Publisher(),
     clients = new Map<WebSocket, string>(),
@@ -47,12 +53,16 @@ export function gateway(server: Server, runtime: Runtime, secret: string) {
         anchorWall: runtime.checkpoint.wall,
       });
     const deadline = setTimeout(() => socket.close(1008, 'Ticket required'), 8000);
+    let authenticating = false;
+    let stopWatching: (() => void) | undefined;
     socket.on('error', () => socket.terminate());
     socket.on('close', () => {
       clearTimeout(deadline);
+      stopWatching?.();
       clients.delete(socket);
     });
-    socket.on('message', (raw) => {
+    socket.on('message', async (raw) => {
+      if (socket.readyState !== WebSocket.OPEN || authenticating) return;
       let key: string | undefined;
       try {
         const input = JSON.parse(raw.toString()),
@@ -64,11 +74,19 @@ export function gateway(server: Server, runtime: Runtime, secret: string) {
             typeof input.ticket !== 'string'
           )
             throw Error('World or ticket mismatch');
-          const c = verifyGameTicket(input.ticket, secret);
-          if (!runtime.store.consume(c.nonce, c.expiresAt)) throw Error('Ticket already used');
-          clients.set(socket, c.account);
+          authenticating = true;
+          const claims = await tickets.accept(input.ticket, {
+            replay: { consume: (key, expiry, now) => runtime.store.consume(key, expiry, now) },
+            isSessionActive,
+          });
+          if (socket.readyState !== WebSocket.OPEN) return;
+          clients.set(socket, claims.accountId);
+          stopWatching = watchGameSession(claims, isSessionActive, () => {
+            clients.delete(socket);
+            socket.close(4401, 'Session ended');
+          });
           clearTimeout(deadline);
-          baseline(c.account);
+          baseline(claims.accountId);
           return;
         }
         if (!throttle.consume(account)) throw Error('Too many commands');
@@ -108,6 +126,8 @@ export function gateway(server: Server, runtime: Runtime, secret: string) {
         const error = e instanceof Error ? e.message : 'Invalid command';
         if (key) send({ type: 'ack', key, error });
         else socket.close(1008, error.slice(0, 100));
+      } finally {
+        authenticating = false;
       }
     });
   });
