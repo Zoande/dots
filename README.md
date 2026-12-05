@@ -6,10 +6,17 @@ Dots is a persistent multiplayer territory game on a historical map of Europe, N
 
 ## Run locally
 
-Use Node.js 24 or later. From the repository root, run
+Use Node.js 24 or later. Install the public dependencies from the repository
+root:
 
 ```sh
 npm ci
+```
+
+Prepare the [private backend install](docs/eliteauth-local.md#validate-locally)
+before running the combined development build and starting both services:
+
+```sh
 npm run dev
 ```
 
@@ -46,6 +53,8 @@ This launches an isolated, playable battle near Paris with a temporary account f
 
 | Command | Coverage |
 | --- | --- |
+| `npm run build:frontend` | Build the public browser bundle from the root public install |
+| `npm run build` | Check client and services and build the browser bundle for the integrated Node host |
 | `npm run check` | Strict TypeScript across the client, services, compiler and tests |
 | `npm test` | Geography, movement, combat, clocks, elimination and deterministic recovery |
 | `npm run world` | Rebuild the checked-in, content-addressed world assets |
