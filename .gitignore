@@ -5,3 +5,5 @@ data/
 *.tsbuildinfo
 playwright-report/
 test-results/
+
+.cloudflare/
