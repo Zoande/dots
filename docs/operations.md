@@ -41,3 +41,27 @@ For a portable backup, stop both services and copy the entire data directory, in
 To start a separate development world, point `DATA_DIR` at a new directory. To reset only a development campaign while retaining accounts, stop the services and archive the world database and its SQLite sidecars together before restarting. A new world has fresh seat assignments.
 
 Changing map geometry, relief or navigation produces a new world identity. Existing campaigns require their original assets or an explicit migration. Keep the corresponding Git revision with each backup.
+
+## Cloudflare frontend
+
+Cloudflare serves the public build at `https://dots.316123.nl` using the
+assets-only Worker `dots-client-316123`. Build and publish the frontend
+with Node 24 and an authorized Cloudflare CLI profile:
+
+```sh
+npm ci
+npm run build:frontend
+npx --yes cf@1.0.0-rc.7 deploy ./dist
+```
+
+The `dots.316123.nl/*` Worker route serves static files. The more specific
+`dots.316123.nl/api/*`, `dots.316123.nl/play*`, and
+`dots.316123.nl/health*` routes have no Worker assigned and pass directly
+to the existing Pi tunnel. Keep those exclusions when editing Cloudflare
+routing so login cookies and WebSocket requests stay same origin.
+
+The frontend build uses public dependencies. The Pi still installs the
+separate private backend dependency and owns all sessions, accounts, and
+world state. Publish a matching backend and frontend when changing the
+map or the game protocol. Check `/health` and compare the world ID to the
+static `/world/manifest.json` after a release.

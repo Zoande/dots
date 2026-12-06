@@ -1,0 +1,8 @@
+/*
+  X-Dots-Client: Cloudflare
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/world/*
+  Cache-Control: no-cache
